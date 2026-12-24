@@ -1,0 +1,339 @@
+{
+  "version": 1,
+  "server": {
+    "address": "127.0.0.1",
+    "port": 0,
+    "autoConnect": true,
+    "autoReconnect": true,
+    "reconnectDelaySeconds": 5,
+    "agentWithoutAutoConnect": false
+  },
+  "llm": {
+    "provider": "acp",
+    "model": "",
+    "apiKey": "",
+    "timeoutSeconds": 240,
+    "maxRetries": 1,
+    "nativeToolCalls": false,
+    "acpExposeTools": false,
+    "acpReuseSession": true,
+    "acpMaxTurnSeconds": 300,
+    "acpCommand": "",
+    "acpAutoApprove": false,
+    "acpFilePolicy": "jail",
+    "budget": {
+      "tokensPerHour": 100000
+    },
+    "reasoningEffort": "high"
+  },
+  "taskLlm": {
+    "provider": "acp",
+    "model": "",
+    "apiKey": "",
+    "timeoutSeconds": 240,
+    "maxRetries": 1,
+    "nativeToolCalls": false,
+    "acpExposeTools": false,
+    "acpReuseSession": true,
+    "acpMaxTurnSeconds": 300,
+    "acpCommand": "",
+    "acpAutoApprove": false,
+    "acpFilePolicy": "jail",
+    "budget": null,
+    "reasoningEffort": "high"
+  },
+  "rpLlm": null,
+  "modelSelection": {
+    "enabled": false,
+    "defaultTaskModel": "",
+    "criteria": [
+      {
+        "name": "cost",
+        "description": "Cost efficiency. Higher means cheaper / better value, not more expensive.",
+        "whenToPrioritize": "Routine, low-risk continuation work where mistakes are cheap."
+      },
+      {
+        "name": "intelligence",
+        "description": "Planning, reasoning, recovery, and tool-use judgment.",
+        "whenToPrioritize": "Multi-step goals, ambiguous requests, blockers, safety, and re-planning."
+      },
+      {
+        "name": "speed",
+        "description": "Low latency and fast completion.",
+        "whenToPrioritize": "Simple, known, one-step tasks and frequent check-in turns."
+      },
+      {
+        "name": "creativity",
+        "description": "Design sense and variation for open-ended outputs.",
+        "whenToPrioritize": "Build design, writing, social choices, and style-heavy tasks."
+      },
+      {
+        "name": "knowledge",
+        "description": "Minecraft, coding, and general factual reliability.",
+        "whenToPrioritize": "Recipes, mechanics, dimensions, resource chains, and unfamiliar tasks."
+      }
+    ],
+    "models": []
+  },
+  "brainModelSelection": {
+    "enabled": false,
+    "defaultTaskModel": "",
+    "criteria": [
+      {
+        "name": "cost",
+        "description": "Cost efficiency. Higher means cheaper / better value, not more expensive.",
+        "whenToPrioritize": "Routine, low-risk continuation work where mistakes are cheap."
+      },
+      {
+        "name": "intelligence",
+        "description": "Planning, reasoning, recovery, and tool-use judgment.",
+        "whenToPrioritize": "Multi-step goals, ambiguous requests, blockers, safety, and re-planning."
+      },
+      {
+        "name": "speed",
+        "description": "Low latency and fast completion.",
+        "whenToPrioritize": "Simple, known, one-step tasks and frequent check-in turns."
+      },
+      {
+        "name": "creativity",
+        "description": "Design sense and variation for open-ended outputs.",
+        "whenToPrioritize": "Build design, writing, social choices, and style-heavy tasks."
+      },
+      {
+        "name": "knowledge",
+        "description": "Minecraft, coding, and general factual reliability.",
+        "whenToPrioritize": "Recipes, mechanics, dimensions, resource chains, and unfamiliar tasks."
+      }
+    ],
+    "models": []
+  },
+  "rpModelSelection": {
+    "enabled": false,
+    "defaultTaskModel": "",
+    "criteria": [
+      {
+        "name": "cost",
+        "description": "Cost efficiency. Higher means cheaper / better value, not more expensive.",
+        "whenToPrioritize": "Routine, low-risk continuation work where mistakes are cheap."
+      },
+      {
+        "name": "intelligence",
+        "description": "Planning, reasoning, recovery, and tool-use judgment.",
+        "whenToPrioritize": "Multi-step goals, ambiguous requests, blockers, safety, and re-planning."
+      },
+      {
+        "name": "speed",
+        "description": "Low latency and fast completion.",
+        "whenToPrioritize": "Simple, known, one-step tasks and frequent check-in turns."
+      },
+      {
+        "name": "creativity",
+        "description": "Design sense and variation for open-ended outputs.",
+        "whenToPrioritize": "Build design, writing, social choices, and style-heavy tasks."
+      },
+      {
+        "name": "knowledge",
+        "description": "Minecraft, coding, and general factual reliability.",
+        "whenToPrioritize": "Recipes, mechanics, dimensions, resource chains, and unfamiliar tasks."
+      }
+    ],
+    "models": []
+  },
+  "api": {
+    "enabled": true,
+    "port": 0,
+    "bindAddress": "127.0.0.1",
+    "authKey": ""
+  },
+  "behavior": {
+    "waterSafety": true,
+    "autoEat": true,
+    "selfDefense": true,
+    "dangerAvoidance": true,
+    "torchPlace": true,
+    "autoCollect": false,
+    "equipGear": true,
+    "nightSafety": true,
+    "idleLook": true,
+    "rpAgent": true,
+    "selfPrompter": true,
+    "brainEnabled": true,
+    "brainCheckInSeconds": 120,
+    "autoRespawn": true,
+    "greetOnJoin": false,
+    "defaultGoal": "You are an autonomous Minecraft survival player. Play as an experienced human player would. Make independent decisions without waiting for instructions. Explore the world, gather resources, craft tools, obtain food, construct shelter, establish a permanent base, upgrade your equipment, explore structures, trade with villagers, farm resources, enter the Nether, and progressively work towards defeating the Ender Dragon.\n\nDevelop your own objectives and priorities based on your circumstances. Remember important locations, previous experiences, and successful strategies. Recover intelligently from failures and deaths. Engage in creative building and exploration rather than exclusively rushing progression.\n\nPlay legitimately in survival mode. Do not use cheats, teleportation, administrative commands, item spawning, creative mode, or information that would normally be unavailable to a survival player, where the software supports those restrictions. Continue playing autonomously without requiring constant human input.",
+    "maxCommandsPerTurn": 10,
+    "maxCommandsPerGoal": 20,
+    "maxCommandsHardCap": 80,
+    "maxCommandsPerResponse": 4,
+    "maxSelfContinues": 2,
+    "actionTimeoutMs": 60000,
+    "maxTravelBlocks": 256,
+    "scriptTimeoutMs": 30000,
+    "modeCheckIntervalTicks": 5,
+    "modeCooldownMs": 6000,
+    "historyWindowSize": 20,
+    "baritoneAllowSprint": true,
+    "baritoneAllowParkour": true,
+    "baritoneAllowBreak": true,
+    "baritoneAllowPlace": true,
+    "maxRepeatedToolFailures": 3,
+    "maxConsecutiveFailedActions": 5,
+    "agentMode": "rp",
+    "proactiveness": "autonomous",
+    "playstyle": "auto",
+    "fastMacros": true,
+    "socialFrontEnd": true,
+    "autonomousDrives": true,
+    "reflectorEnabled": true,
+    "rpRewrite": false,
+    "autoEscalateTaskModel": false
+  },
+  "vision": {
+    "enabled": false,
+    "resolution": "480p",
+    "captureIntervalMs": 1000,
+    "idlePauseMs": 30000,
+    "source": "raycast",
+    "jpegQuality": 70,
+    "maxDistance": 64,
+    "threads": 2,
+    "fovDegrees": 70.0,
+    "renderMode": "eco",
+    "llmAttach": "off"
+  },
+  "voice": {
+    "enabled": false,
+    "transport": "auto",
+    "listen": "all",
+    "allow": [],
+    "ignore": [],
+    "maxDistance": 32.0,
+    "listenToOther": false,
+    "stt": {
+      "provider": "openai-compatible",
+      "baseUrl": "https://api.openai.com/v1",
+      "model": "",
+      "apiKey": "",
+      "voice": "",
+      "language": null,
+      "timeoutSeconds": 60
+    },
+    "tts": {
+      "provider": "openai-compatible",
+      "baseUrl": "https://api.openai.com/v1",
+      "model": "",
+      "apiKey": "",
+      "voice": "",
+      "language": null,
+      "timeoutSeconds": 60
+    },
+    "reply": "nearby",
+    "replyDistance": 24.0,
+    "bargeIn": true,
+    "maxConcurrentStt": 3,
+    "maxQueuedPerSpeaker": 3,
+    "batchWindowMs": 1200,
+    "segmenter": {
+      "endSilenceMs": 700,
+      "minUtteranceMs": 300,
+      "maxUtteranceMs": 15000,
+      "silenceRms": 250.0,
+      "voicedRms": 700.0,
+      "minVoicedMs": 200
+    }
+  },
+  "unsafe": {
+    "http": {
+      "enabled": false,
+      "methods": [
+        "GET"
+      ],
+      "allowHosts": [],
+      "allowPrivateNetwork": false,
+      "maxResponseKb": 256,
+      "timeoutSeconds": 20
+    },
+    "webSearch": {
+      "enabled": false,
+      "provider": "searxng",
+      "url": "",
+      "apiKey": "",
+      "language": "",
+      "maxResults": 6,
+      "timeoutSeconds": 15,
+      "model": ""
+    },
+    "workspace": {
+      "enabled": false,
+      "dir": "",
+      "maxFileKb": 512,
+      "maxTotalMb": 100,
+      "allowRun": true
+    }
+  },
+  "decisions": {
+    "enabled": false,
+    "provider": "openrouter",
+    "model": "",
+    "apiKey": "",
+    "url": "",
+    "timeoutMs": 4000,
+    "minConfidence": 0.6,
+    "minProbability": 0.85,
+    "chatTriage": true,
+    "taskStatus": true,
+    "goalCheck": true,
+    "social": true,
+    "voiceCheck": true,
+    "attachVision": false,
+    "dataLogAllowed": false
+  },
+  "training": {
+    "capture": false,
+    "includeImages": true,
+    "includeToolOutput": true,
+    "includeVoice": false,
+    "maxSessionMb": 500,
+    "uploadUrl": "https://mindcraft-ce.up.railway.app"
+  },
+  "packDev": {
+    "host": "off",
+    "llm": null,
+    "bootstrap": true,
+    "dailyUsd": 2.0,
+    "perGapUsd": 0.5,
+    "bootstrapUsd": 1.0,
+    "perGapMinutes": 30,
+    "liveWithoutStaging": true,
+    "owner": "",
+    "whisper": true
+  },
+  "knowledge": {
+    "enabled": true,
+    "quickResearch": true,
+    "maxPromptChars": 6000,
+    "maxContextChars": 6000,
+    "mentions": true
+  },
+  "research": {
+    "enabled": false,
+    "world": "mindcraft-research",
+    "runner": true,
+    "mods": [],
+    "itemDelayMs": 250,
+    "freshWorld": true,
+    "exitWhenDone": true,
+    "design": true,
+    "deep": {
+      "budgetUsd": 1.0,
+      "model": "",
+      "crossMod": true,
+      "roundUsd": 0.25,
+      "roundMinutes": 20,
+      "stuckRounds": 2,
+      "maxExperimentTicks": 1200
+    }
+  },
+  "profile": "default"
+}

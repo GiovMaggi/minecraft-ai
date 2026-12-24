@@ -1,0 +1,49 @@
+#!/usr/bin/env bash
+# Install with scripts/install-hook.sh.
+set -euo pipefail
+
+fail() { echo "$* Push stopped." >&2; exit 1; }
+root=$(git rev-parse --show-toplevel)
+commits=()
+while read -r local_ref sha remote_ref remote_sha; do
+  [[ -n $local_ref && -n $remote_ref && $remote_sha =~ ^[0-9a-f]{40,64}$ && $sha =~ ^[0-9a-f]{40,64}$ ]] ||
+    fail "Malformed Git pre-push input."
+  [[ $sha =~ ^0+$ ]] && continue
+  commit=$(git rev-parse --verify "$sha^{commit}") || fail "Cannot verify $sha."
+  [[ " ${commits[*]:-} " == *" $commit "* ]] || commits+=("$commit")
+done
+(("${#commits[@]}")) || exit 0
+command -v localci >/dev/null || fail "localci is not installed."
+# Serialize runs from this clone, since there is one Windows VM.
+git_dir=$(git rev-parse --path-format=absolute --git-common-dir)
+exec 9>"$git_dir/localci-verify.lock"
+flock 9 || fail "Could not lock the CI runner."
+runs=$root/.localci/runs
+mkdir -p "$runs"
+required=(build lint arch debian fedora ubuntu windows)
+for commit in "${commits[@]}"; do
+  work=$(mktemp -d)
+  tree=$work/minecraft-ai
+  cleanup() {
+    git worktree remove --force "$tree" >/dev/null 2>&1 || true
+    rm -rf -- "$work"
+  }
+  trap cleanup EXIT
+  git worktree add --quiet --detach "$tree" "$commit"
+  echo "Verifying $commit"
+  ok=0
+  # The hook's Git environment belongs to the checkout that initiated the push.
+  (cd "$tree" && env -u GIT_DIR -u GIT_WORK_TREE -u GIT_INDEX_FILE -u LOCALCI_SKIP localci run --require-windows </dev/null) 2>&1 |
+    tee "$work/ci.log" || ok=1
+  run=$(readlink "$tree/.localci/runs/latest") || fail "CI did not produce a run."
+  [[ $run =~ ^[0-9]{8}-[0-9]{6}-[[:alnum:]]+$ ]] || fail "Unexpected CI run ID."
+  mv -- "$tree/.localci/runs/$run" "$runs/$run"
+  mv -- "$work/ci.log" "$runs/$run/summary.log"
+  echo "Logs and artifacts: $runs/$run"
+  ((ok == 0)) || fail "CI failed for $commit."
+  for stage in "${required[@]}"; do
+    grep -Eq "^  ✔ $stage [0-9]" "$runs/$run/summary.log" || fail "Required stage $stage did not pass."
+  done
+  cleanup
+  trap - EXIT
+done

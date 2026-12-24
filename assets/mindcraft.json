@@ -21,9 +21,7 @@
     "acpCommand": "",
     "acpAutoApprove": false,
     "acpFilePolicy": "jail",
-    "budget": {
-      "tokensPerHour": 100000
-    },
+    "budget": null,
     "reasoningEffort": "high"
   },
   "taskLlm": {

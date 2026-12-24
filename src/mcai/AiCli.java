@@ -11,7 +11,7 @@ import java.util.Map;
 final class AiCli {
     enum Provider {
         CLAUDE("claude", "claude-haiku-5-5", "Haiku 5.5 (high effort)"),
-        CODEX("codex", "gpt-6.1-terra", "GPT-6.1 Terra");
+        CODEX("codex", "gpt-6.1-terra", "GPT-6.1 Terra (high effort)");
 
         final String program;
         final String model;
@@ -118,7 +118,7 @@ final class AiCli {
             List<String> command = codex(program);
             command.addAll(List.of("-a", "never", "exec", "--json", "--ephemeral", "--ignore-user-config", "--ignore-rules",
                 "--skip-git-repo-check", "--sandbox", "read-only", "--model", provider.model,
-                "-c", "web_search=disabled", "-c", "mcp_servers={}",
+                "-c", "model_reasoning_effort=" + EFFORT, "-c", "web_search=disabled", "-c", "mcp_servers={}",
                 "-c", "model_instructions_file=" + instructions.toAbsolutePath()));
             for (String feature : List.of("shell_tool", "unified_exec", "apps", "plugins", "multi_agent", "hooks",
                     "fast_mode", "view_image", "image_generation", "computer_use", "goals", "request_permissions_tool")) {

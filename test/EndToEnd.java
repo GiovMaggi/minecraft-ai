@@ -94,13 +94,29 @@ public final class EndToEnd {
         Path world = Files.createDirectories(mine.resolve("minecraft/saves/Precious"));
         Files.writeString(world.resolve("level.dat"), "do not touch");
 
+        Path foreignPlayer = Files.createDirectories(instances.resolve(BotInstance.PLAYER_ID));
+        Path foreignCfg = foreignPlayer.resolve("instance.cfg");
+        Files.writeString(foreignCfg, "name=Unrelated existing instance\n");
+        new Settings(home).set("playerInstance", mine.getFileName().toString());
+        String originalPack = read(mine.resolve("instance.cfg"));
         String first = run();
         expect(first.contains("Ready."), "starts");
         expect(first.contains("You:  MainPlayer") && first.contains("Bot:  BotFriend"), "the right account for each");
-        expect(first.contains("My own pack"), "uses the player's own instance");
+        Path player = instances.resolve(BotInstance.PLAYER_ID + "-2");
+        expect(first.contains(player.getFileName().toString()) && Files.isRegularFile(player.resolve(BotInstance.PLAYER_MARKER))
+            && Files.isRegularFile(player.resolve("mmc-pack.json")), "creates a dedicated player instance beside existing packs");
+        expect(!read(player.resolve("instance.cfg")).contains("-javaagent"), "the player client remains visible");
+        same(originalPack, read(mine.resolve("instance.cfg")), "an older saved instance is never launched");
+        same("name=Unrelated existing instance\n", read(foreignCfg), "an unrelated folder at the default name is left alone");
         Path bot = instances.resolve(BotInstance.ID);
         expect(count(bot.resolve("minecraft/mods")) == 4 && count(bot.resolve("libraries")) == 8 && count(bot.resolve("patches")) == 4,
             "the bot's instance has the bundled parts");
+        expect(read(bot.resolve("instance.cfg")).contains("OverrideJavaArgs=true")
+            && read(bot.resolve("instance.cfg")).contains("-javaagent:ai/" + BotInstance.HEADLESS_AGENT)
+            && Files.isRegularFile(bot.resolve("minecraft/ai").resolve(BotInstance.HEADLESS_AGENT)), "the bot alone gets the bundled headless renderer");
+        Map<String, Object> config = Json.parseObject(read(bot.resolve("minecraft/config/mindcraft.json")));
+        expect(Json.object(config.get("llm")).get("budget") == null && Json.object(config.get("taskLlm")).get("budget") == null,
+            "Mindcraft's independent hourly cap stays disabled");
         Path botWorld = bot.resolve("minecraft/server/world");
         expect(Files.exists(botWorld.resolve("level.dat")), "the world is inside the bot's instance");
 
@@ -150,6 +166,8 @@ public final class EndToEnd {
         String again = run();
         expect(again.contains("Ready.") && again.contains("Bot:  BotFriend"), "starts again without any download, with the same bot");
         expect(Files.exists(botWorld.resolve("this-world")), "the world is still there");
+        expect(again.contains(player.getFileName().toString()) && Files.notExists(instances.resolve(BotInstance.PLAYER_ID + "-3")),
+            "reuses the dedicated player instance");
         environment.put("FAKE_API_LOGIN", "1");
         expect(run("switch-codex").contains("not signed in"), "rejects API-key sign-in");
         expect(run("status").contains("Haiku 5.5") && run("status").contains("Playing"), "failed switch leaves the current game running");
@@ -163,7 +181,8 @@ public final class EndToEnd {
             "the bot gets a Terra move and usage");
         Map<String, Object> request = Json.parseObject(read(results.resolve("terra.json")));
         List<Object> flags = Json.list(request.get("arguments"));
-        expect(flags.get(flags.indexOf("--model") + 1).equals("gpt-6.1-terra"), "selects the exact Terra model");
+        expect(flags.get(flags.indexOf("--model") + 1).equals("gpt-6.1-terra") && flags.contains("model_reasoning_effort=high"),
+            "selects the exact Terra model and high effort");
         expect(flags.containsAll(List.of("computer_use", "shell_tool", "view_image", "web_search=disabled", "--ignore-user-config"))
             && request.get("key") == null, "Terra disables desktop, image and shell tools and ignores API keys");
         expect(Json.string(request.get("instructions"), "").contains("TEST ROLE")

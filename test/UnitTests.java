@@ -110,12 +110,6 @@ public final class UnitTests {
         same(true, Accounts.check(accounts, "Amy", "Amy", "your own account").contains("different accounts"), "the same account twice");
         same(true, Accounts.check(accounts, "", "", "").contains("type a name"), "nothing typed");
 
-        Path none = Path.of("nowhere");
-        List<Prism.Instance> instances = List.of(new Prism.Instance("old", "Old", none, "26.3", 5), new Prism.Instance("new", "New", none, "26.3", 9),
-            new Prism.Instance("other", "Other", none, "1.20.1", 99));
-        same("new", Prism.bestPlayerInstance(instances, "", "26.3").id(), "last played");
-        same("old", Prism.bestPlayerInstance(instances, "old", "26.3").id(), "remembered");
-        same(null, Prism.bestPlayerInstance(instances, "", "1.0"), "none fits");
         same(true, Prism.belongsTo("java -Djava.library.path=/p/instances/Minecraft-AI/natives -cp x", "/p/instances/Minecraft-AI"), "own game");
         same(false, Prism.belongsTo("java -Djava.library.path=/p/instances/Minecraft-AI-Player/natives", "/p/instances/Minecraft-AI"), "similar name");
     }
@@ -140,6 +134,14 @@ public final class UnitTests {
         }
         same(true, GameServer.properties(1).contains("server-ip=127.0.0.1\n"), "server is private");
         same(true, BotInstance.instanceSettings("N", Path.of("/a,b/java")).contains("JavaPath=\"/a,b/java\""), "quoted path");
+
+        String oldArgs = "[General]\nJvmArgs=-Dexample=true\nOverrideJavaArgs=false\nname=Test\n";
+        String headless = BotInstance.headlessSettings(oldArgs);
+        same(false, headless.contains("-Dexample"), "inactive JVM arguments stay inactive");
+        same(true, headless.contains("name=Test"), "other instance settings are retained");
+        same(headless, BotInstance.headlessSettings(headless), "headless migration is idempotent");
+        same(true, BotInstance.headlessSettings(oldArgs.replace("=false", "=true"))
+            .contains("-javaagent:ai/" + BotInstance.HEADLESS_AGENT + " -Dexample=true"), "active JVM arguments are retained");
 
         Path folder = Files.createTempDirectory("inst");
         Path foreign = Files.createDirectories(folder.resolve(BotInstance.ID));

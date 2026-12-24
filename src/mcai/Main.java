@@ -17,7 +17,7 @@ import java.util.Map;
 
 /** The commands you can type. */
 public final class Main {
-    static final String VERSION = "1.1.0";
+    static final String VERSION = "1.1.1";
     private static final String USAGE = """
         Usage: minecraftai [command]
 
@@ -142,12 +142,10 @@ public final class Main {
         Path windowed = java.resolveSibling(Os.WINDOWS ? "javaw.exe" : "java");
         instance.install(windowed, prism.flatpak, serverPort, apiPort, apiKey);
 
-        Prism.Instance yours = Prism.bestPlayerInstance(prism.instances(), settings.get("playerInstance", ""), BotInstance.MINECRAFT);
-        String playerInstance = yours != null ? yours.id() : BotInstance.PLAYER_ID;
-        if (yours == null) BotInstance.installPlayer(source, instances.resolve(playerInstance), windowed, prism.flatpak);
+        String playerInstance = BotInstance.installPlayer(source, instances, settings.get("playerInstance", ""), windowed, prism.flatpak);
         settings.set("playerInstance", playerInstance);
 
-        System.out.println("You:  " + chosen.player() + "   (Prism instance: " + (yours != null ? yours.name() : "Minecraft AI (you), new") + ")");
+        System.out.println("You:  " + chosen.player() + "   (Prism instance: Minecraft AI (you), folder " + playerInstance + ")");
         System.out.println("Bot:  " + chosen.bot() + "   (Prism instance: Minecraft AI)");
         System.out.println("By playing you accept the Minecraft EULA: https://aka.ms/MinecraftEULA\n");
 

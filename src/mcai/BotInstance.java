@@ -1,7 +1,9 @@
 package mcai;
 
 import java.io.IOException;
+import java.nio.file.FileAlreadyExistsException;
 import java.nio.file.Files;
+import java.nio.file.LinkOption;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
@@ -16,6 +18,9 @@ import java.util.stream.Stream;
 final class BotInstance {
     static final String ID = "Minecraft-AI";
     static final String PLAYER_ID = "Minecraft-AI-Player";
+    static final String PLAYER_MARKER = ".minecraft-ai-player";
+    static final String HEADLESS_AGENT = "headlessmc-lwjgl-agent-0.2.0.jar";
+    private static final String HEADLESS_ARGS = "-javaagent:ai/" + HEADLESS_AGENT;
     static final String MARKER = ".minecraft-ai";
     static final String MINECRAFT = "26.3";
     private static final List<String> GAME = List.of("org.lwjgl3", "net.minecraft");
@@ -67,6 +72,7 @@ final class BotInstance {
             }
             Path jar = ai.resolve("minecraft-ai.jar");
             Os.copyIfDifferent(source.resolve("minecraft-ai.jar"), jar);
+            Os.copyIfDifferent(source.resolve("vendor/headless").resolve(HEADLESS_AGENT), ai.resolve(HEADLESS_AGENT));
 
             components(folder, true);
             Path mods = game().resolve("mods");
@@ -74,7 +80,9 @@ final class BotInstance {
             mirror(source.resolve("vendor/loader"), folder.resolve("libraries"));
 
             Path settings = folder.resolve("instance.cfg");
-            if (!Files.exists(settings)) Os.write(settings, instanceSettings("Minecraft AI", javaForGame));
+            String current = Files.exists(settings) ? Files.readString(settings) : instanceSettings("Minecraft AI", javaForGame);
+            String headless = headlessSettings(current);
+            if (!headless.equals(current) || !Files.exists(settings)) Os.write(settings, headless);
             Path options = game().resolve("options.txt");
             if (!Files.exists(options)) Os.copyIfDifferent(source.resolve("assets/options.txt"), options);
             Os.copyIfDifferent(source.resolve("assets/baritone.txt"), game().resolve("baritone/settings.txt"));
@@ -89,17 +97,53 @@ final class BotInstance {
         }
     }
 
-    /** A plain Minecraft instance for the user, only made when they have none with this version. */
-    static void installPlayer(Path source, Path folder, Path java, boolean sandboxed) {
-        if (Files.exists(folder.resolve("instance.cfg"))) return;
-        try {
-            Files.createDirectories(folder);
+    /** Reuses an owned player instance or claims a free folder without modifying any other pack. */
+    static String installPlayer(Path source, Path instances, String remembered, Path java, boolean sandboxed) throws IOException {
+        if (remembered.matches(PLAYER_ID + "(?:-[0-9]+)?") && ownsPlayer(instances.resolve(remembered))) {
+            return preparePlayer(source, instances.resolve(remembered), java, sandboxed);
+        }
+        Files.createDirectories(instances);
+        for (int suffix = 1; ; suffix++) {
+            String id = suffix == 1 ? PLAYER_ID : PLAYER_ID + "-" + suffix;
+            Path folder = instances.resolve(id);
+            if (!ownsPlayer(folder)) {
+                try {
+                    Files.createDirectory(folder);
+                } catch (FileAlreadyExistsException e) {
+                    continue;
+                }
+                Files.writeString(folder.resolve(PLAYER_MARKER), "Dedicated Minecraft AI player instance.\n");
+            }
+            return preparePlayer(source, folder, java, sandboxed);
+        }
+    }
+
+    private static boolean ownsPlayer(Path folder) {
+        return Files.isDirectory(folder, LinkOption.NOFOLLOW_LINKS)
+            && Files.isRegularFile(folder.resolve(PLAYER_MARKER), LinkOption.NOFOLLOW_LINKS);
+    }
+
+    private static String preparePlayer(Path source, Path folder, Path java, boolean sandboxed) throws IOException {
+        if (!Files.exists(folder.resolve("instance.cfg"))) {
             components(source, folder, false);
             Os.write(folder.resolve("instance.cfg"), instanceSettings("Minecraft AI (you)", sandboxed ? null : java)
                 .replaceAll("(?m)^(OverrideWindow|OverrideMemory)=true$", "$1=false"));
-        } catch (IOException e) {
-            throw new Problem("Could not create an instance for you in " + folder + ": " + e.getMessage());
         }
+        return folder.getFileName().toString();
+    }
+
+    /** Updates only the bot's Java settings, retaining any active instance-specific JVM arguments. */
+    static String headlessSettings(String config) {
+        String activeArgs = "";
+        if (config.lines().anyMatch("OverrideJavaArgs=true"::equals)) {
+            activeArgs = config.lines().filter(line -> line.startsWith("JvmArgs="))
+                .map(line -> line.substring("JvmArgs=".length())).findFirst().orElse("");
+        }
+        if (activeArgs.contains(HEADLESS_ARGS)) return config;
+        String args = activeArgs.startsWith("\"") ? "\"" + HEADLESS_ARGS + " " + activeArgs.substring(1)
+            : (HEADLESS_ARGS + " " + activeArgs).stripTrailing();
+        return config.replaceAll("(?m)^(?:OverrideJavaArgs|JvmArgs)=.*\\R?", "").stripTrailing()
+            + "\nOverrideJavaArgs=true\nJvmArgs=" + args + "\n";
     }
 
     private void components(Path target, boolean loader) throws IOException {

@@ -5,6 +5,7 @@ the ones marked * is attached to this project's [releases](https://github.com/Gi
 
 | Part | Version | License | From |
 |---|---|---|---|
+| HeadlessMc LWJGL Java agent * | 0.2.0 | MIT ([text](vendor/licenses/headlessmc-lwjgl-MIT.txt)), includes LWJGL under [BSD-3-Clause](vendor/licenses/lwjgl-BSD-3-Clause.txt) | https://github.com/headlesshq/headlessmc-lwjgl |
 | Mindcraft Unleashed * | 0.5.24 | MIT (in the jar) | https://github.com/mindcraft-ce/mindcraft-unleashed |
 | Baritone API * | 1.20.0 | LGPL-3.0 ([text](vendor/licenses/baritone-LGPL-3.0.txt), [GPL-3.0](vendor/licenses/GPL-3.0.txt)) | https://github.com/cabaletta/baritone |
 | Fabric API | 0.163.0+26.3 | Apache-2.0 (in the jar) | https://github.com/FabricMC/fabric |

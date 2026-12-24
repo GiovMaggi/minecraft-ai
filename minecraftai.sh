@@ -6,7 +6,7 @@
 # Everything it needs comes from this project, apart from Minecraft itself (from Mojang).
 set -eu
 
-VERSION=1.1.0
+VERSION=1.1.1
 REPO=https://github.com/GiovMaggi/minecraft-ai
 JAVA_FILE=OpenJDK25U-jre_x64_linux_hotspot_25.0.5.1_2.tar.gz
 JAVA_SHA256=2edef9e4f81ec5ee426d023336d4cfbd7b4644e99884e7a73a6a867b70b17acf

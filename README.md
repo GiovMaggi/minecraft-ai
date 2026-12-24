@@ -11,7 +11,7 @@ It plays through the game itself. It does not look at your screen or use your mo
 - **[Prism Launcher](https://prismlauncher.org)**, open, with your account and a separate offline account for the bot.
   To add one for the bot: *Accounts > Manage Accounts > Add Offline*.
 - Install and sign in to the command-line AI you want to use. The default uses Haiku 5.5 at high effort
-  with a Pro, Max, or Ultra subscription. GPT-6.1 Terra uses the OpenAI CLI with a ChatGPT sign-in.
+  with a Pro, Max, or Ultra subscription. GPT-6.1 Terra at high effort uses the OpenAI CLI with a ChatGPT sign-in.
   Each provider uses its own subscription limits.
 
 ## Install the terminal commands
@@ -19,7 +19,7 @@ It plays through the game itself. It does not look at your screen or use your mo
 **Linux**
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/GiovMaggi/minecraft-ai/refs/tags/v1.1.0/minecraftai.sh | sh -s -- install
+curl -fsSL https://raw.githubusercontent.com/GiovMaggi/minecraft-ai/refs/tags/v1.1.1/minecraftai.sh | sh -s -- install
 ```
 
 The commands are installed in `~/.local/bin`. Open a new terminal if the installer adds it to your shell's PATH.
@@ -27,7 +27,7 @@ The commands are installed in `~/.local/bin`. Open a new terminal if the install
 **Windows PowerShell**
 
 ```powershell
-& ([scriptblock]::Create((irm https://raw.githubusercontent.com/GiovMaggi/minecraft-ai/refs/tags/v1.1.0/minecraftai.ps1))) install
+& ([scriptblock]::Create((irm https://raw.githubusercontent.com/GiovMaggi/minecraft-ai/refs/tags/v1.1.1/minecraftai.ps1))) install
 ```
 
 The installer adds the commands to your user PATH. The same names work on both systems.
@@ -36,7 +36,7 @@ The installer adds the commands to your user PATH. The same names work on both s
 |---|---|
 | `minecraftai` | Starts the most recent world |
 | `minecraftkill` | Saves the world and closes the game and bot |
-| `minecraftswitchcodex` | Selects GPT-6.1 Terra |
+| `minecraftswitchcodex` | Selects GPT-6.1 Terra at high effort |
 | `minecraftswitchclaude` | Selects Haiku 5.5 at high effort |
 
 The selection stays in effect until you switch again. If the game is running, both clients reconnect to
@@ -84,15 +84,14 @@ You can also run the launcher from a downloaded package using `./minecraftai.sh`
 
 - The release includes the mods, mod loader, Prism version metadata, and Java. First setup still needs
   Minecraft and its assets from Mojang. Sign-in and model inference use the installed CLI and its online service.
-- **Your own instances are not changed.** The bot gets its own instance, "Minecraft AI", and the world is inside
-  it, in `minecraft/server/world`. You join with your most recently played instance for Minecraft 26.3; if you
-  have none, a plain one is made.
+- Minecraft AI creates two dedicated Prism instances. The bot runs headlessly in **Minecraft AI**,
+  which holds the world at `minecraft/server/world`. **Minecraft AI (you)** is the visible client.
 - The world and dashboard bind to localhost. Run `status` for the dashboard URL (normally
   `http://127.0.0.1:8091/`). If it asks for a key, use `api.authKey` from the bot instance's
   `minecraft/config/mindcraft.json`.
 - The model can invoke in-game tools. Filesystem, shell, voice, and network tools are disabled.
 - For subscription-only billing, keep paid usage credits off in your provider account. The bot pauses when
-  the provider rejects a turn at the usage limit.
+  the provider rejects a turn at the usage limit. Mindcraft's separate hourly token cap starts disabled.
 - **It is not perfect.** It can get lost, die, or misunderstand you. Its path-finding also knows where ores are
   without seeing them.
 
@@ -105,7 +104,7 @@ redacted where recognized. Review it before attaching it to an issue. Everything
 If Prism Launcher is in an unusual place, set `MINECRAFT_AI_PRISM` (the program) and
 `MINECRAFT_AI_PRISM_DATA` (its data folder).
 
-**To remove it:** run `stop`, delete that folder, and delete the "Minecraft AI" instance in Prism Launcher.
+**To remove it:** run `stop`, delete that folder, and remove the "Minecraft AI" and "Minecraft AI (you)" instances in Prism Launcher.
 The world is in that instance, so it goes too.
 
 ## For developers

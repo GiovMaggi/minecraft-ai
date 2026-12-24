@@ -1,6 +1,9 @@
+402d46ce7ee6d2ab9997588c53aff875aa7845b64cf1e1b53b054a56898011db  headless/headlessmc-lwjgl-agent-0.2.0.jar
 3972dc9744f6499f0f9b2dbf76696f2ae7ad8af9b23dde66d6af86c9dfb36986  licenses/GPL-3.0.txt
 293b6af371eee28b0ff16f0334ea19e20a3d5522143faa4b95b346855507879a  licenses/asm-BSD-3-Clause.txt
 a5681bf9b05db14d86776930017c647ad9e6e56ff6bbcfdf21e5848288dfaf1b  licenses/baritone-LGPL-3.0.txt
+eeb0e17a3482342eb8027a30d86f1ce48e6901db57a80bd2521bb84e7e5cf3c0  licenses/headlessmc-lwjgl-MIT.txt
+4c2f770897d0cfda4d9a65bb4d6d6983dccfd57d4c7eb74ea5ded0762cbc0e75  licenses/lwjgl-BSD-3-Clause.txt
 ed825d10ab1399c8c0cb669e688cf0c8c82629b4c8399b58352b68e92ca10fcb  loader/asm-9.10.1.jar
 dede75a21306b65974ecd8f87114ff6970f09fb794157a4ca09ab25c888c2bfc  loader/asm-analysis-9.10.1.jar
 6d0abefb7cbf972ea16edb37ec14835372505063a45f976ab7ea889ed9497895  loader/asm-commons-9.10.1.jar

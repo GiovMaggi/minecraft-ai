@@ -7,18 +7,14 @@ import java.nio.file.Files;
 import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
 import java.util.ArrayList;
-import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
-import java.util.stream.Stream;
 
 /** Finds Prism Launcher, reads its accounts and instances, and asks it to launch games. Never edits either. */
 final class Prism {
     private static final String FLATPAK_ID = "org.prismlauncher.PrismLauncher";
 
     record Account(String name, boolean offline, boolean active) {}
-
-    record Instance(String id, String name, Path folder, String minecraft, long lastPlayed) {}
 
     final Path data;
     final List<String> command;
@@ -224,47 +220,6 @@ final class Prism {
             if (line.startsWith(key + "=")) return unescape(line.substring(key.length() + 1));
         }
         return "";
-    }
-
-    List<Instance> instances() {
-        List<Instance> found = new ArrayList<>();
-        Path root = instancesFolder();
-        if (!Files.isDirectory(root)) return found;
-        try (Stream<Path> folders = Files.list(root)) {
-            for (Path folder : folders.sorted().toList()) {
-                if (!Files.isRegularFile(folder.resolve("instance.cfg"))) continue;
-                String minecraft = "";
-                try {
-                    Map<String, Object> pack = Json.parseObject(Files.readString(folder.resolve("mmc-pack.json")));
-                    for (Object item : Json.list(pack.get("components"))) {
-                        Map<String, Object> component = Json.object(item);
-                        if ("net.minecraft".equals(component.get("uid"))) minecraft = Json.string(component.get("version"), "");
-                    }
-                } catch (IOException | IllegalArgumentException e) {
-                    continue; // not an instance we could use
-                }
-                long played = 0;
-                try {
-                    played = Long.parseLong(setting(folder, "lastLaunchTime"));
-                } catch (NumberFormatException ignored) {
-                    // never launched
-                }
-                String id = folder.getFileName().toString();
-                String name = setting(folder, "name");
-                found.add(new Instance(id, name.isEmpty() ? id : name, folder, minecraft, played));
-            }
-        } catch (IOException e) {
-            throw new Problem("Could not read Prism's instances in " + root + ": " + e.getMessage());
-        }
-        return found;
-    }
-
-    /** The most recently played instance with the right Minecraft version, or null. */
-    static Instance bestPlayerInstance(List<Instance> instances, String remembered, String version) {
-        List<Instance> usable = instances.stream()
-            .filter(i -> i.minecraft.equals(version) && !Files.exists(i.folder.resolve(BotInstance.MARKER))).toList();
-        return usable.stream().filter(i -> i.id.equals(remembered)).findFirst()
-            .or(() -> usable.stream().max(Comparator.comparingLong(Instance::lastPlayed))).orElse(null);
     }
 
     /** Asks Prism (open or not) to start an instance. */

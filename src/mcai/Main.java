@@ -17,7 +17,7 @@ import java.util.Map;
 
 /** The commands you can type. */
 public final class Main {
-    static final String VERSION = "1.1.1";
+    static final String VERSION = "1.1.2";
     private static final String USAGE = """
         Usage: minecraftai [command]
 
@@ -81,13 +81,13 @@ public final class Main {
         System.exit(1);
     }
 
-    private static Accounts accountChooser(Prism prism, Settings settings) {
-        return new Accounts(prism.accounts(), settings, new BufferedReader(new InputStreamReader(System.in, StandardCharsets.UTF_8)));
+    private static BufferedReader terminalInput() {
+        return new BufferedReader(new InputStreamReader(System.in, StandardCharsets.UTF_8));
     }
 
     private static void accounts(Path home) {
         if (ask(home, "status") != null) throw new Problem("Close the game first, with: stop");
-        Accounts.Choice chosen = accountChooser(Prism.find(), new Settings(home)).choose(true);
+        Accounts.Choice chosen = new Accounts(Prism.find().accounts(), new Settings(home), terminalInput()).choose(true);
         System.out.println("You:  " + chosen.player() + "\nBot:  " + chosen.bot());
     }
 
@@ -103,11 +103,12 @@ public final class Main {
             if (Boolean.TRUE.equals(running.get("busy"))) {
                 throw new Problem("Wait for the current world operation to finish before switching.");
             }
+            String playerInstance = Plan.load(home.resolve("run/plan.json")).playerInstance();
             stop(home);
             if (ask(home, "status") != null) throw new Problem("The current game is still closing. Try again.");
             settings.set("aiProvider", target.program);
             System.out.println("Selected " + target.label + ". Reopening the same world.");
-            start(home, source);
+            start(home, source, playerInstance);
         } else {
             settings.set("aiProvider", target.program);
             System.out.println("Selected " + target.label + ".");
@@ -115,6 +116,10 @@ public final class Main {
     }
 
     private static void start(Path home, Path source) throws IOException {
+        start(home, source, null);
+    }
+
+    private static void start(Path home, Path source, String resumeInstance) throws IOException {
         if (ask(home, "status") != null) {
             System.out.println("Already running.");
             ask(home, "join");
@@ -125,12 +130,30 @@ public final class Main {
         checkFiles(source);
         Prism prism = Prism.find();
         Settings settings = new Settings(home);
-        Accounts.Choice chosen = accountChooser(prism, settings).choose(false);
+        BufferedReader input = terminalInput();
+        Accounts.Choice chosen = new Accounts(prism.accounts(), settings, input).choose(false);
         AiCli.Provider provider = provider(settings);
         Path cli = AiCli.require(provider);
         Path java = Path.of(System.getProperty("java.home"), "bin", Os.WINDOWS ? "java.exe" : "java");
 
         Path instances = prism.instancesFolder();
+        Path windowed = java.resolveSibling(Os.WINDOWS ? "javaw.exe" : "java");
+        String remembered = settings.get("playerInstance", "");
+        List<Prism.PlayerInstance> options = prism.compatibleInstances(instances);
+        Prism.PlayerInstance selected;
+        if (resumeInstance == null) {
+            selected = chooseInstance(options, remembered, input);
+        } else if (BotInstance.ownsPlayer(instances.resolve(resumeInstance))) {
+            selected = null;
+            remembered = resumeInstance;
+        } else {
+            selected = options.stream().filter(option -> option.id().equals(resumeInstance)).findFirst()
+                .orElseThrow(() -> new Problem("The previous player instance is unavailable. Run minecraftai to choose another."));
+        }
+        String playerInstance = selected == null
+            ? BotInstance.installPlayer(source, instances, remembered, windowed, prism.flatpak) : selected.id();
+        String playerName = selected == null ? "Minecraft AI (you)" : selected.name();
+
         BotInstance instance = new BotInstance(source, instances);
         if (!prism.games(instance.folder).isEmpty()) {
             System.out.println("Closing a bot left over from last time...");
@@ -139,13 +162,10 @@ public final class Main {
         int serverPort = settings.port("serverPort", 25585);
         int apiPort = settings.port("dashboardPort", 8091);
         String apiKey = settings.secret("dashboardKey");
-        Path windowed = java.resolveSibling(Os.WINDOWS ? "javaw.exe" : "java");
         instance.install(windowed, prism.flatpak, serverPort, apiPort, apiKey);
-
-        String playerInstance = BotInstance.installPlayer(source, instances, settings.get("playerInstance", ""), windowed, prism.flatpak);
         settings.set("playerInstance", playerInstance);
 
-        System.out.println("You:  " + chosen.player() + "   (Prism instance: Minecraft AI (you), folder " + playerInstance + ")");
+        System.out.println("You:  " + chosen.player() + "   (Prism instance: " + playerName + ", folder " + playerInstance + ")");
         System.out.println("Bot:  " + chosen.bot() + "   (Prism instance: Minecraft AI)");
         System.out.println("By playing you accept the Minecraft EULA: https://aka.ms/MinecraftEULA\n");
 
@@ -154,6 +174,33 @@ public final class Main {
             .save(home.resolve("run").resolve("plan.json"));
         startDaemon(home, source, windowed);
         follow(home);
+    }
+
+    /** Returns null for the dedicated player instance. */
+    private static Prism.PlayerInstance chooseInstance(List<Prism.PlayerInstance> options, String remembered, BufferedReader input) throws IOException {
+        int defaultChoice = 0;
+        System.out.println("\nChoose your Prism instance (Minecraft " + BotInstance.MINECRAFT + "):");
+        System.out.println("  0. Minecraft AI (you) — dedicated instance");
+        for (int i = 0; i < options.size(); i++) {
+            Prism.PlayerInstance option = options.get(i);
+            String folder = option.name().equals(option.id()) ? "" : " [" + option.id() + "]";
+            System.out.println("  " + (i + 1) + ". " + option.name() + folder);
+            if (option.id().equals(remembered)) defaultChoice = i + 1;
+        }
+        while (true) {
+            System.out.print("Instance number [Enter for " + defaultChoice + "]: ");
+            System.out.flush();
+            String line = input.readLine();
+            if (line == null) throw new Problem("No instance was selected. Run minecraftai in a terminal to choose one.");
+            try {
+                int choice = line.isBlank() ? defaultChoice : Integer.parseInt(line.strip());
+                if (choice == 0) return null;
+                if (choice > 0 && choice <= options.size()) return options.get(choice - 1);
+            } catch (NumberFormatException ignored) {
+                // A user can retry with one of the displayed numbers.
+            }
+            System.out.println("Enter a number from 0 to " + options.size() + ".");
+        }
     }
 
     /** Checks the bundled files, so a broken download is noticed here and not inside the game. */

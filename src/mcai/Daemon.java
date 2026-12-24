@@ -44,6 +44,7 @@ final class Daemon {
     private volatile String problem = "";
     private volatile boolean stopping;
     private volatile String friendMode = "";
+    private volatile List<Long> startedPlayer = List.of();
     private long lastRestart;
 
     private Daemon(Path home, Plan plan) throws IOException {
@@ -221,8 +222,13 @@ final class Daemon {
             return;
         }
         phase = "Opening your Minecraft";
-        open(plan.playerInstance(), plan.playerFolder(), plan.friend(), "127.0.0.1:" + plan.serverPort());
-        phase = "Playing";
+        try {
+            open(plan.playerInstance(), plan.playerFolder(), plan.friend(), "127.0.0.1:" + plan.serverPort());
+            phase = "Playing";
+        } finally {
+            startedPlayer = prism.games(plan.playerFolder());
+            if (stopping) closePlayer();
+        }
     }
 
     /** Launches through Prism and waits until the player is in the world. */
@@ -271,13 +277,18 @@ final class Daemon {
         Log.info("New world: deleting the old one");
         phase = "Making a new world";
         say("Deleting this world and creating a new one...");
-        boolean friendWasHere = online(plan.friend());
-        if (friendWasHere) Os.close(prism.games(plan.playerFolder()), 15);
+        closePlayer();
         stopWorld();
         if (server.running() || !prism.games(bot.folder).isEmpty()) throw new Problem("The old world is still open, so nothing was deleted.");
         bot.deleteWorld();
         friendMode = "";
         startAll();
+    }
+
+    private void closePlayer() {
+        List<Long> started = startedPlayer;
+        startedPlayer = List.of();
+        Os.close(prism.games(plan.playerFolder()).stream().filter(started::contains).toList(), 20);
     }
 
     private void stopWorld() {
@@ -292,10 +303,9 @@ final class Daemon {
         stopping = true;
         phase = "Stopping";
         Log.info("Stopping");
-        boolean friendWasHere = online(plan.friend());
         if (server != null) stopWorld();
         else Os.close(prism.games(bot.folder), 20);
-        if (friendWasHere) Os.close(prism.games(plan.playerFolder()), 20);
+        closePlayer();
         ai.close();
         Log.info("Stopped; the world is saved");
     }

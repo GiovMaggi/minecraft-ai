@@ -7,6 +7,7 @@ import java.nio.file.Files;
 import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 
@@ -15,6 +16,7 @@ final class Prism {
     private static final String FLATPAK_ID = "org.prismlauncher.PrismLauncher";
 
     record Account(String name, boolean offline, boolean active) {}
+    record PlayerInstance(String id, String name) {}
 
     final Path data;
     final List<String> command;
@@ -220,6 +222,36 @@ final class Prism {
             if (line.startsWith(key + "=")) return unescape(line.substring(key.length() + 1));
         }
         return "";
+    }
+
+    /** Lists personal instances of the version served by the bot. */
+    List<PlayerInstance> compatibleInstances(Path instances) throws IOException {
+        if (Files.notExists(instances)) return List.of();
+        List<PlayerInstance> found = new ArrayList<>();
+        try (var folders = Files.list(instances)) {
+            for (Path folder : folders.toList()) {
+                String id = folder.getFileName().toString();
+                if (id.equalsIgnoreCase(BotInstance.ID) || !Files.isRegularFile(folder.resolve("instance.cfg"))
+                        || Files.exists(folder.resolve(BotInstance.MARKER)) || Files.exists(folder.resolve(BotInstance.PLAYER_MARKER))) {
+                    continue;
+                }
+                try {
+                    Map<String, Object> pack = Json.parseObject(Files.readString(folder.resolve("mmc-pack.json")));
+                    for (Object entry : Json.list(pack.get("components"))) {
+                        Map<String, Object> component = Json.object(entry);
+                        if ("net.minecraft".equals(component.get("uid")) && BotInstance.MINECRAFT.equals(component.get("version"))) {
+                            String name = setting(folder, "name");
+                            found.add(new PlayerInstance(id, name.isBlank() ? id : name));
+                            break;
+                        }
+                    }
+                } catch (IOException | IllegalArgumentException ignored) {
+                    // An incomplete instance does not have a known Minecraft version.
+                }
+            }
+        }
+        found.sort(Comparator.comparing(PlayerInstance::name, String.CASE_INSENSITIVE_ORDER).thenComparing(PlayerInstance::id));
+        return found;
     }
 
     /** Asks Prism (open or not) to start an instance. */

@@ -19,7 +19,7 @@ It plays through the game itself. It does not look at your screen or use your mo
 **Linux**
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/GiovMaggi/minecraft-ai/refs/tags/v1.1.1/minecraftai.sh | sh -s -- install
+curl -fsSL https://raw.githubusercontent.com/GiovMaggi/minecraft-ai/refs/tags/v1.1.2/minecraftai.sh | sh -s -- install
 ```
 
 The commands are installed in `~/.local/bin`. Open a new terminal if the installer adds it to your shell's PATH.
@@ -27,14 +27,14 @@ The commands are installed in `~/.local/bin`. Open a new terminal if the install
 **Windows PowerShell**
 
 ```powershell
-& ([scriptblock]::Create((irm https://raw.githubusercontent.com/GiovMaggi/minecraft-ai/refs/tags/v1.1.1/minecraftai.ps1))) install
+& ([scriptblock]::Create((irm https://raw.githubusercontent.com/GiovMaggi/minecraft-ai/refs/tags/v1.1.2/minecraftai.ps1))) install
 ```
 
 The installer adds the commands to your user PATH. The same names work on both systems.
 
 | Command | What it does |
 |---|---|
-| `minecraftai` | Starts the most recent world |
+| `minecraftai` | Chooses your Prism instance and starts the most recent world |
 | `minecraftkill` | Saves the world and closes the game and bot |
 | `minecraftswitchcodex` | Selects GPT-6.1 Terra at medium effort |
 | `minecraftswitchclaude` | Selects Haiku 5.5 at high effort |
@@ -44,8 +44,9 @@ the saved world. A switch while stopped prepares the next launch. Run `minecraft
 selected model.
 
 The first time, it asks for two account names, exactly as Prism Launcher shows them: yours, and the bot's.
-It remembers them. The first start also downloads the game, which takes a few minutes. After that the bot
-joins, your own Minecraft opens, and you are in the same world.
+It remembers both accounts. Each start offers a numbered list of compatible Prism instances for your client.
+Choose an existing Minecraft 26.3 instance or choose **0** for **Minecraft AI (you)**. Press Enter to reuse
+your last selection. The first start can take a few minutes while Prism downloads the game.
 
 By playing you accept the [Minecraft EULA](https://aka.ms/MinecraftEULA).
 
@@ -84,8 +85,9 @@ You can also run the launcher from a downloaded package using `./minecraftai.sh`
 
 - The release includes the mods, mod loader, Prism version metadata, and Java. First setup still needs
   Minecraft and its assets from Mojang. Sign-in and model inference use the installed CLI and its online service.
-- Minecraft AI creates two dedicated Prism instances. The bot runs headlessly in **Minecraft AI**,
-  which holds the world at `minecraft/server/world`. **Minecraft AI (you)** is the visible client.
+- The bot runs headlessly in **Minecraft AI**, which holds the shared world at `minecraft/server/world`.
+  Your chosen Prism instance supplies the visible client. Provider switches and world resets reuse the
+  instance selected for the running session.
 - The world and dashboard bind to localhost. Run `status` for the dashboard URL (normally
   `http://127.0.0.1:8091/`). If it asks for a key, use `api.authKey` from the bot instance's
   `minecraft/config/mindcraft.json`.

@@ -118,7 +118,7 @@ final class BotInstance {
         }
     }
 
-    private static boolean ownsPlayer(Path folder) {
+    static boolean ownsPlayer(Path folder) {
         return Files.isDirectory(folder, LinkOption.NOFOLLOW_LINKS)
             && Files.isRegularFile(folder.resolve(PLAYER_MARKER), LinkOption.NOFOLLOW_LINKS);
     }

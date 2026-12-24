@@ -8,7 +8,7 @@
     $ErrorActionPreference = 'Stop'
     $ProgressPreference = 'SilentlyContinue'
 
-    $Version = '1.1.1'
+    $Version = '1.1.2'
     $Repo = 'https://github.com/GiovMaggi/minecraft-ai'
     $JavaFile = 'OpenJDK25U-jre_x64_windows_hotspot_25.0.5.1_2.zip'
     $JavaSha256 = '3260a1b9899f30ac80d737daafc053042c525249f52d066101fbf81d78d73f25'

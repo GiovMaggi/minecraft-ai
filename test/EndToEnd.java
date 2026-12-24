@@ -94,12 +94,22 @@ public final class EndToEnd {
         Path world = Files.createDirectories(mine.resolve("minecraft/saves/Precious"));
         Files.writeString(world.resolve("level.dat"), "do not touch");
 
+        Path older = Files.createDirectories(instances.resolve("Older Pack"));
+        Files.writeString(older.resolve("instance.cfg"), "name=Older Pack\n");
+        Files.writeString(older.resolve("mmc-pack.json"), "{\"components\":[{\"uid\":\"net.minecraft\",\"version\":\"1.21.8\"}]}");
+
         Path foreignPlayer = Files.createDirectories(instances.resolve(BotInstance.PLAYER_ID));
         Path foreignCfg = foreignPlayer.resolve("instance.cfg");
         Files.writeString(foreignCfg, "name=Unrelated existing instance\n");
         new Settings(home).set("playerInstance", mine.getFileName().toString());
         String originalPack = read(mine.resolve("instance.cfg"));
+        expect(run().contains("No instance was selected"), "a closed input exits before opening a world");
+        expect(Files.notExists(instances.resolve(BotInstance.ID)), "cancelling the picker starts no bot");
+        typed = "99\nwrong\n0\n";
         String first = run();
+        expect(first.contains("0. Minecraft AI (you)") && first.contains("1. My own pack") && !first.contains("Older Pack"),
+            "lists the dedicated option and compatible Prism instances");
+        expect(first.contains("Enter a number from 0 to 1."), "invalid numbers and text keep the picker open");
         expect(first.contains("Ready."), "starts");
         expect(first.contains("You:  MainPlayer") && first.contains("Bot:  BotFriend"), "the right account for each");
         Path player = instances.resolve(BotInstance.PLAYER_ID + "-2");
@@ -132,7 +142,8 @@ public final class EndToEnd {
 
         String status = run("status");
         expect(status.contains("Bot:     in the world") && status.contains("You:     in the world") && status.contains("testing"), "status");
-        expect(run().contains("Already running"), "a second start changes nothing");
+        String already = run();
+        expect(already.contains("Already running") && !already.contains("Instance number"), "a second start rejoins without prompting");
         say("/gamemode creative");
         waitFor(() -> told("MainPlayer is now in Creative mode"), "the bot hears about the game mode");
         expect(run("watch").contains("bot's eyes"), "watch");
@@ -163,11 +174,14 @@ public final class EndToEnd {
         accounts("{\"type\":\"Offline\",\"profile\":{\"name\":\"Another\"}}", "{\"type\":\"Offline\",\"profile\":{\"name\":\"BotFriend\"}}",
             "{\"type\":\"MSA\",\"active\":true,\"profile\":{\"name\":\"MainPlayer\"}}");
         environment.put("MINECRAFT_AI_ASSETS", Os.WINDOWS ? "C:\\gone" : "file:///gone");
+        typed = "1\n";
         String again = run();
         expect(again.contains("Ready.") && again.contains("Bot:  BotFriend"), "starts again without any download, with the same bot");
         expect(Files.exists(botWorld.resolve("this-world")), "the world is still there");
-        expect(again.contains(player.getFileName().toString()) && Files.notExists(instances.resolve(BotInstance.PLAYER_ID + "-3")),
-            "reuses the dedicated player instance");
+        expect(again.contains("Prism instance: My own pack") && !originalPack.equals(read(mine.resolve("instance.cfg"))),
+            "launches the explicitly selected existing instance");
+        expect(Files.isRegularFile(player.resolve(BotInstance.PLAYER_MARKER)) && Files.notExists(instances.resolve(BotInstance.PLAYER_ID + "-3")),
+            "keeps the existing dedicated player instance available");
         environment.put("FAKE_API_LOGIN", "1");
         expect(run("switch-codex").contains("not signed in"), "rejects API-key sign-in");
         expect(run("status").contains("Haiku 5.5") && run("status").contains("Playing"), "failed switch leaves the current game running");
@@ -175,7 +189,9 @@ public final class EndToEnd {
 
         Files.deleteIfExists(results.resolve("answers.txt"));
         String terra = run("switch-codex");
-        expect(terra.contains("Reopening the same world") && terra.contains("Ready."), "switches provider while running");
+        expect(terra.contains("Reopening the same world") && terra.contains("Ready.")
+            && terra.contains("Prism instance: My own pack") && !terra.contains("Instance number"),
+            "switches provider while keeping the selected instance without prompting");
         expect(run("status").contains("GPT-6.1 Terra") && Files.exists(botWorld.resolve("this-world")), "Terra runs in the same world");
         waitFor(() -> Files.exists(results.resolve("answers.txt")) && read(results.resolve("answers.txt")).contains("Terra: !wait()|end_turn|3"),
             "the bot gets a Terra move and usage");
@@ -191,6 +207,11 @@ public final class EndToEnd {
         expect(run("switch-codex").contains("Selected GPT-6.1 Terra") && run("status").contains("Playing"), "repeating a switch keeps playing");
         expect(run("switch-claude").contains("Ready.") && run("status").contains("Haiku 5.5"), "switches back to Haiku");
         expect(run("stop").contains("Closed."), "stop again");
+        typed = "\n";
+        String remembered = run();
+        expect(remembered.contains("Enter for 1") && remembered.contains("Prism instance: My own pack"),
+            "Enter reuses the last selected instance at the next start");
+        expect(run("stop").contains("Closed."), "stops after the remembered selection");
         expect(run("switch-codex").contains("Selected GPT-6.1 Terra") && run("status").contains("Not running"), "switching while stopped only saves a preference");
         expect(run("switch-claude").contains("Selected Haiku 5.5") && Files.exists(botWorld.resolve("this-world")), "restores Haiku while stopped");
         same("do not touch", read(world.resolve("level.dat")), "the player's own worlds are untouched");

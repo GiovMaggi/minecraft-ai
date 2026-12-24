@@ -98,11 +98,32 @@ public final class UnitTests {
         same(data.resolve("instances"), prism.instancesFolder(), "default folder");
         Files.writeString(data.resolve("prismlauncher.cfg"), "[General]\nInstanceDir=my worlds\n");
         same(data.resolve("my worlds"), prism.instancesFolder(), "own folder");
+        same(Path.of("Portable UserData"), Prism.windowsDataArgument("\"C:\\Program Files\\Prism\\prismlauncher.exe\" --dir=\"Portable UserData\""), "quoted Windows data argument");
+        same(Path.of("Another Folder"), Prism.windowsDataArgument("prismlauncher.exe -d \"Another Folder\""), "separate Windows data argument");
+        Files.createFile(data.resolve("portable.txt"));
+        same(data, Prism.portableData(data, data.resolve("default")), "portable marker");
+        same(Files.createDirectory(data.resolve("UserData")), Prism.portableData(data, data.resolve("default")), "portable UserData takes precedence");
+        Files.writeString(data.resolve("prismlauncher.cfg"), "[General]\nInstanceDir=my worlds\nAdditionalInstanceDirs=[\"other worlds\",\"missing\"]\n");
+        Path primary = Files.createDirectories(data.resolve("my worlds/Shared ID"));
+        Path extra = Files.createDirectories(data.resolve("other worlds/Shared ID"));
+        for (Path pack : List.of(primary, extra)) {
+            Files.writeString(pack.resolve("mmc-pack.json"), "{\"components\":[{\"uid\":\"net.minecraft\",\"version\":\"26.3\"}]}");
+        }
+        Files.writeString(primary.resolve("instance.cfg"), "name=First\n");
+        Files.writeString(extra.resolve("instance.cfg"), "name=Second\nuuid=other-instance-id\n");
+        List<Prism.PlayerInstance> options = prism.compatibleInstances(prism.instancesFolder());
+        same(1, options.size(), "skips an ambiguous folder ID with no UUID");
+        same(extra, options.getFirst().folder(), "independent additional instance path");
+        same("other-instance-id", options.getFirst().launchId(), "disambiguates the launch by UUID");
         Files.writeString(data.resolve("accounts.json"), "{\"accounts\":[{\"type\":\"Offline\",\"profile\":{\"name\":\"Zed\"}},"
             + "{\"type\":\"MSA\",\"profile\":{\"name\":\"Second\"}},{\"type\":\"MSA\",\"active\":true,\"profile\":{\"name\":\"Main\"}},"
-            + "{\"type\":\"Offline\",\"profile\":{\"name\":\"Amy\"}}],\"formatVersion\":3}");
+            + "{\"type\":\"Offline\",\"profile\":{\"name\":\"Amy\"}},"
+            + "{\"type\":\"Offline\",\"profile\":{\"name\":\"Main\"}},"
+            + "{\"type\":\"Unknown\",\"profile\":{\"name\":\"Invalid\"}}],\"formatVersion\":3}");
         List<Prism.Account> accounts = prism.accounts();
-        same(4, accounts.size(), "all accounts");
+        same(4, accounts.size(), "unique supported accounts");
+        same(false, Prism.account(accounts, "Main").offline(), "duplicate names use Prism's first account");
+        same(true, Accounts.check(accounts, "Amy", "amy", "your own account").contains("different accounts"), "accounts cannot share a Minecraft name");
         same(true, Prism.account(accounts, "Zed").offline(), "offline account");
         same(null, Accounts.check(accounts, "Main", "", ""), "a right name");
         same(true, Accounts.check(accounts, "Nobody", "", "").contains("no account called \"Nobody\""), "unknown name");

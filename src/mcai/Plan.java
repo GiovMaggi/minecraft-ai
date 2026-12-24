@@ -8,21 +8,24 @@ import java.util.Map;
 
 /** Everything the background program needs to know, worked out and checked before it starts. */
 record Plan(Path source, Path java, Path instances, Path prismData, List<String> prismCommand, boolean sandboxed,
-            String bot, String friend, String playerInstance, int serverPort, int apiPort, String apiKey,
+            String bot, String friend, String playerInstance, Path playerFolder, int serverPort, int apiPort, String apiKey,
             Path cli, AiCli.Provider provider) {
 
     void save(Path file) {
         Os.write(file, Json.pretty(Json.of("source", source.toString(), "java", java.toString(), "instances", instances.toString(),
             "prismData", prismData.toString(), "prismCommand", prismCommand, "sandboxed", sandboxed, "bot", bot, "friend", friend,
-            "playerInstance", playerInstance, "serverPort", serverPort, "apiPort", apiPort, "apiKey", apiKey, "cli", cli.toString(), "provider", provider.program)));
+            "playerInstance", playerInstance, "playerFolder", playerFolder.toString(), "serverPort", serverPort, "apiPort", apiPort, "apiKey", apiKey, "cli", cli.toString(), "provider", provider.program)));
         Os.ownerOnly(file);
     }
 
     static Plan load(Path file) throws IOException {
         Map<String, Object> m = Json.parseObject(Files.readString(file));
-        return new Plan(path(m, "source"), path(m, "java"), path(m, "instances"), path(m, "prismData"),
+        Path instances = path(m, "instances");
+        String instance = text(m, "playerInstance");
+        Path playerFolder = m.containsKey("playerFolder") ? path(m, "playerFolder") : instances.resolve(instance);
+        return new Plan(path(m, "source"), path(m, "java"), instances, path(m, "prismData"),
             Json.list(m.get("prismCommand")).stream().map(String::valueOf).toList(), Boolean.TRUE.equals(m.get("sandboxed")),
-            text(m, "bot"), text(m, "friend"), text(m, "playerInstance"), (int) Json.number(m.get("serverPort"), 0),
+            text(m, "bot"), text(m, "friend"), instance, playerFolder, (int) Json.number(m.get("serverPort"), 0),
             (int) Json.number(m.get("apiPort"), 0), text(m, "apiKey"), path(m, "cli"), AiCli.Provider.saved(Json.string(m.get("provider"), "claude")));
     }
 
@@ -44,7 +47,7 @@ record Plan(Path source, Path java, Path instances, Path prismData, List<String>
         return new BotInstance(source, instances);
     }
 
-    Path playerFolder() {
-        return instances.resolve(playerInstance);
+    String playerSelection() {
+        return instances.equals(playerFolder.getParent()) ? playerFolder.getFileName().toString() : playerFolder.toString();
     }
 }

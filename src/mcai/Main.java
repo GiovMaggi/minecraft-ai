@@ -103,7 +103,7 @@ public final class Main {
             if (Boolean.TRUE.equals(running.get("busy"))) {
                 throw new Problem("Wait for the current world operation to finish before switching.");
             }
-            String playerInstance = Plan.load(home.resolve("run/plan.json")).playerInstance();
+            String playerInstance = Plan.load(home.resolve("run/plan.json")).playerSelection();
             stop(home);
             if (ask(home, "status") != null) throw new Problem("The current game is still closing. Try again.");
             settings.set("aiProvider", target.program);
@@ -142,16 +142,18 @@ public final class Main {
         List<Prism.PlayerInstance> options = prism.compatibleInstances(instances);
         Prism.PlayerInstance selected;
         if (resumeInstance == null) {
-            selected = chooseInstance(options, remembered, input);
+            selected = chooseInstance(options, instances, remembered, input);
         } else if (BotInstance.ownsPlayer(instances.resolve(resumeInstance))) {
             selected = null;
             remembered = resumeInstance;
         } else {
-            selected = options.stream().filter(option -> option.id().equals(resumeInstance)).findFirst()
+            selected = options.stream().filter(option -> option.selectionKey(instances).equals(resumeInstance)).findFirst()
                 .orElseThrow(() -> new Problem("The previous player instance is unavailable. Run minecraftai to choose another."));
         }
         String playerInstance = selected == null
-            ? BotInstance.installPlayer(source, instances, remembered, windowed, prism.flatpak) : selected.id();
+            ? BotInstance.installPlayer(source, instances, remembered, windowed, prism.flatpak) : selected.launchId();
+        Path playerFolder = selected == null ? instances.resolve(playerInstance) : selected.folder();
+        String selectionKey = selected == null ? playerInstance : selected.selectionKey(instances);
         String playerName = selected == null ? "Minecraft AI (you)" : selected.name();
 
         BotInstance instance = new BotInstance(source, instances);
@@ -163,13 +165,13 @@ public final class Main {
         int apiPort = settings.port("dashboardPort", 8091);
         String apiKey = settings.secret("dashboardKey");
         instance.install(windowed, prism.flatpak, serverPort, apiPort, apiKey);
-        settings.set("playerInstance", playerInstance);
+        settings.set("playerInstance", selectionKey);
 
-        System.out.println("You:  " + chosen.player() + "   (Prism instance: " + playerName + ", folder " + playerInstance + ")");
+        System.out.println("You:  " + chosen.player() + "   (Prism instance: " + playerName + ", folder " + playerFolder.getFileName() + ")");
         System.out.println("Bot:  " + chosen.bot() + "   (Prism instance: Minecraft AI)");
         System.out.println("By playing you accept the Minecraft EULA: https://aka.ms/MinecraftEULA\n");
 
-        new Plan(source, java, instances, prism.data, prism.command, prism.flatpak, chosen.bot(), chosen.player(), playerInstance,
+        new Plan(source, java, instances, prism.data, prism.command, prism.flatpak, chosen.bot(), chosen.player(), playerInstance, playerFolder,
             serverPort, apiPort, apiKey, cli, provider)
             .save(home.resolve("run").resolve("plan.json"));
         startDaemon(home, source, windowed);
@@ -177,15 +179,16 @@ public final class Main {
     }
 
     /** Returns null for the dedicated player instance. */
-    private static Prism.PlayerInstance chooseInstance(List<Prism.PlayerInstance> options, String remembered, BufferedReader input) throws IOException {
+    private static Prism.PlayerInstance chooseInstance(List<Prism.PlayerInstance> options, Path instances, String remembered, BufferedReader input) throws IOException {
         int defaultChoice = 0;
         System.out.println("\nChoose your Prism instance (Minecraft " + BotInstance.MINECRAFT + "):");
         System.out.println("  0. Minecraft AI (you) — dedicated instance");
         for (int i = 0; i < options.size(); i++) {
             Prism.PlayerInstance option = options.get(i);
-            String folder = option.name().equals(option.id()) ? "" : " [" + option.id() + "]";
+            String key = option.selectionKey(instances);
+            String folder = option.name().equals(key) ? "" : " [" + key + "]";
             System.out.println("  " + (i + 1) + ". " + option.name() + folder);
-            if (option.id().equals(remembered)) defaultChoice = i + 1;
+            if (key.equals(remembered)) defaultChoice = i + 1;
         }
         while (true) {
             System.out.print("Instance number [Enter for " + defaultChoice + "]: ");

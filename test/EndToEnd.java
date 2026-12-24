@@ -34,14 +34,13 @@ public final class EndToEnd {
         // Spaces and accents, because real user names have them.
         work = Files.createTempDirectory("mc ai t\u00e9st ").toRealPath();
         home = work.resolve("home");
-        prism = work.resolve("Prism Data");
+        prism = Files.createDirectories(work.resolve("Portable Prism/UserData"));
         results = Files.createDirectories(work.resolve("out"));
         String java = Path.of(System.getProperty("java.home"), "bin", Os.WINDOWS ? "java.exe" : "java").toString();
         environment = new java.util.HashMap<>(Map.of("MINECRAFT_AI_HOME", home.toString(), "MINECRAFT_AI_ASSETS",
-            Os.WINDOWS ? release.toString() : "file://" + release, "MINECRAFT_AI_PRISM", wrapper("prism", "FakePrism"),
-            "MINECRAFT_AI_PRISM_DATA", prism.toString(), "MINECRAFT_AI_CLI", wrapper("ai", "FakeAi"), "FAKE_JAVA", java,
-            "FAKE_CLASSES", classes.toString(), "FAKE_OUT", results.toString(), "ANTHROPIC_API_KEY", "must-not-be-used",
-            "MINECRAFT_AI_ALLOW_ROOT", "1"));
+            Os.WINDOWS ? release.toString() : "file://" + release, "MINECRAFT_AI_PRISM", wrapper("Portable Prism/prismlauncher", "FakePrism"),
+            "MINECRAFT_AI_CLI", wrapper("ai", "FakeAi"), "FAKE_JAVA", java, "FAKE_CLASSES", classes.toString(),
+            "FAKE_OUT", results.toString(), "ANTHROPIC_API_KEY", "must-not-be-used", "MINECRAFT_AI_ALLOW_ROOT", "1"));
         environment.put("MINECRAFT_AI_CODEX", wrapper("terra", "FakeAi"));
         environment.put("OPENAI_API_KEY", "must-not-be-used");
         boolean passed = false;
@@ -58,6 +57,7 @@ public final class EndToEnd {
     }
 
     private static String wrapper(String name, String main) throws IOException {
+        Files.createDirectories(work.resolve(name).getParent());
         if (Os.WINDOWS) {
             Path file = work.resolve(name + ".cmd");
             Files.writeString(file, "@\"%FAKE_JAVA%\" -Dfile.encoding=UTF-8 -Dstdout.encoding=UTF-8 -cp \"%FAKE_CLASSES%\" mcai." + main + " %*\r\n");
@@ -72,7 +72,7 @@ public final class EndToEnd {
     private static void all() throws Exception {
         Path instances = Files.createDirectories(prism.resolve("instances"));
         accounts("{\"type\":\"MSA\",\"active\":true,\"profile\":{\"name\":\"MainPlayer\"}}");
-        expect(run().contains("needs two accounts"), "explains a missing second account");
+        expect(run().contains("needs two accounts"), "detects the portable accounts file and explains a missing second account");
         accounts("{\"type\":\"MSA\",\"active\":true,\"profile\":{\"name\":\"MainPlayer\"}}", "{\"type\":\"MSA\",\"profile\":{\"name\":\"Spare\"}}",
             "{\"type\":\"Offline\",\"profile\":{\"name\":\"BotFriend\"}}");
         expect(run().contains("No account name was typed"), "says so when it cannot ask");
@@ -88,7 +88,9 @@ public final class EndToEnd {
         expect(asked.contains("not signed in"), "explains a missing sign-in");
         environment.remove("FAKE_SIGNED_OUT");
 
-        Path mine = Files.createDirectories(instances.resolve("My own pack"));
+        Path extras = Files.createDirectories(prism.resolve("Additional Instances"));
+        Files.writeString(prism.resolve("prismlauncher.cfg"), "[General]\nAdditionalInstanceDirs=[\"Additional Instances\"]\n");
+        Path mine = Files.createDirectories(extras.resolve("My own pack"));
         Files.writeString(mine.resolve("instance.cfg"), "[General]\nname=My own pack\nlastLaunchTime=5\n");
         Files.writeString(mine.resolve("mmc-pack.json"), "{\"components\":[{\"uid\":\"net.minecraft\",\"version\":\"26.3\"}],\"formatVersion\":1}");
         Path world = Files.createDirectories(mine.resolve("minecraft/saves/Precious"));
@@ -101,12 +103,24 @@ public final class EndToEnd {
         Path foreignPlayer = Files.createDirectories(instances.resolve(BotInstance.PLAYER_ID));
         Path foreignCfg = foreignPlayer.resolve("instance.cfg");
         Files.writeString(foreignCfg, "name=Unrelated existing instance\n");
-        new Settings(home).set("playerInstance", mine.getFileName().toString());
+        new Settings(home).set("playerInstance", mine.toString());
         String originalPack = read(mine.resolve("instance.cfg"));
         expect(run().contains("No instance was selected"), "a closed input exits before opening a world");
         expect(Files.notExists(instances.resolve(BotInstance.ID)), "cancelling the picker starts no bot");
+        String originalCli = environment.remove("MINECRAFT_AI_CLI");
+        Path cli = Path.of(wrapper("Provider shims/claude", "FakeAi"));
+        Path rejected = Files.createDirectories(work.resolve("Outdated CLI"));
+        Path rejectedCli = rejected.resolve(Os.WINDOWS ? "claude.cmd" : "claude");
+        Files.writeString(rejectedCli, Os.WINDOWS ? "@exit /b 1\r\n" : "#!/bin/sh\nexit 1\n");
+        if (!Os.WINDOWS && !rejectedCli.toFile().setExecutable(true)) throw new IOException("could not make the test shim executable");
+        environment.put("PNPM_HOME", cli.getParent().toString());
+        environment.put("PATH", rejected + java.io.File.pathSeparator + System.getenv("PATH"));
         typed = "99\nwrong\n0\n";
         String first = run();
+        expect(Plan.load(home.resolve("run/plan.json")).cli().equals(cli), "skips a signed-out PATH entry and finds a signed-in shim outside PATH");
+        environment.remove("PNPM_HOME");
+        environment.remove("PATH");
+        environment.put("MINECRAFT_AI_CLI", originalCli);
         expect(first.contains("0. Minecraft AI (you)") && first.contains("1. My own pack") && !first.contains("Older Pack"),
             "lists the dedicated option and compatible Prism instances");
         expect(first.contains("Enter a number from 0 to 1."), "invalid numbers and text keep the picker open");

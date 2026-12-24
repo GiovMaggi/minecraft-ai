@@ -11,7 +11,7 @@ It plays through the game itself. It does not look at your screen or use your mo
 - **[Prism Launcher](https://prismlauncher.org)**, open, with your account and a separate offline account for the bot.
   To add one for the bot: *Accounts > Manage Accounts > Add Offline*.
 - Install and sign in to the command-line AI you want to use. The default uses Haiku 5.5 at high effort
-  with a Pro, Max, or Ultra subscription. GPT-6.1 Terra at medium effort uses the OpenAI CLI with a ChatGPT sign-in.
+  with a Pro, Max, or Ultra subscription. GPT-6.1 Terra at medium effort uses the OpenAI CLI with a subscription sign-in.
   Each provider uses its own subscription limits.
 
 ## Install the terminal commands
@@ -46,7 +46,8 @@ selected model.
 The first time, it asks for two account names, exactly as Prism Launcher shows them: yours, and the bot's.
 It remembers both accounts. Each start offers a numbered list of compatible Prism instances for your client.
 Choose an existing Minecraft 26.3 instance or choose **0** for **Minecraft AI (you)**. Press Enter to reuse
-your last selection. The first start can take a few minutes while Prism downloads the game.
+your last selection. The list includes compatible instances in Prism's additional instance folders.
+The first start can take a few minutes while Prism downloads the game.
 
 By playing you accept the [Minecraft EULA](https://aka.ms/MinecraftEULA).
 
@@ -103,8 +104,13 @@ The script says what is wrong and writes `error-report.txt`, with keys, email ad
 redacted where recognized. Review it before attaching it to an issue. Everything is kept in `~/.local/share/minecraft-ai` on Linux and
 `%LOCALAPPDATA%\minecraft-ai` on Windows.
 
-If Prism Launcher is in an unusual place, set `MINECRAFT_AI_PRISM` (the program) and
-`MINECRAFT_AI_PRISM_DATA` (its data folder).
+The launcher checks the open Prism process, common install locations, and portable data folders.
+Linux also supports the standard Flatpak install. Set `MINECRAFT_AI_PRISM` to an executable path or
+`MINECRAFT_AI_PRISM_DATA` to a custom data folder if automatic detection misses your setup.
+
+The launcher searches PATH and common native, npm, pnpm, and version-manager locations for a CLI
+with an active subscription login. For a custom location, set `MINECRAFT_AI_CLI` for Haiku or
+`MINECRAFT_AI_CODEX` for Terra to the full executable path.
 
 **To remove it:** run `stop`, delete that folder, and remove the "Minecraft AI" and "Minecraft AI (you)" instances in Prism Launcher.
 The world is in that instance, so it goes too.

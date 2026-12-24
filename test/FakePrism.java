@@ -14,7 +14,11 @@ public final class FakePrism {
         String instance = given.get(given.indexOf("--launch") + 1);
         String account = given.get(given.indexOf("--profile") + 1);
         String server = given.contains("--server") ? given.get(given.indexOf("--server") + 1) : "";
-        Path folder = Path.of(System.getenv("MINECRAFT_AI_PRISM_DATA")).resolve("instances").resolve(instance);
+        Path data = Path.of(given.get(given.indexOf("--dir") + 1));
+        Prism prism = new Prism(data, List.of(), false);
+        Path instances = prism.instancesFolder();
+        Path folder = prism.compatibleInstances(instances).stream().filter(option -> option.launchId().equals(instance))
+            .map(Prism.PlayerInstance::folder).findFirst().orElseGet(() -> instances.resolve(instance));
         Path settings = folder.resolve("instance.cfg");
         String text = Files.readString(settings).replaceAll("(?m)^lastLaunchTime=.*\\R?", "");
         Files.writeString(settings, text + "lastLaunchTime=" + System.currentTimeMillis() + "\n");

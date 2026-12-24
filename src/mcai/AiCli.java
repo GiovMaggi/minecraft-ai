@@ -4,6 +4,7 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 
@@ -33,29 +34,75 @@ final class AiCli {
 
     private AiCli() {}
 
-    static Path find(Provider provider) {
-        String override = Os.env(provider == Provider.CODEX ? "MINECRAFT_AI_CODEX" : "MINECRAFT_AI_CLI");
-        if (override != null) return Path.of(override);
-        List<Path> extra = new ArrayList<>(List.of(Os.USER_HOME.resolve(".local/bin"), Os.USER_HOME.resolve(".npm-global/bin")));
-        if (Os.WINDOWS) {
-            if (Os.env("APPDATA") != null) extra.add(Path.of(Os.env("APPDATA"), "npm"));
-        } else {
-            extra.add(Path.of("/usr/local/bin"));
+    static List<Path> candidates(Provider provider) {
+        String variable = overrideVariable(provider);
+        if (Os.env(variable) != null) {
+            Path override = Os.environmentPath(variable);
+            return override != null && Os.isExecutable(override) ? List.of(override.toAbsolutePath().normalize()) : List.of();
         }
-        return Os.findProgram(provider.program, extra);
+
+        List<Path> folders = new ArrayList<>();
+        if (provider == Provider.CODEX) Os.addFolder(folders, "CODEX_INSTALL_DIR", "");
+        Os.addFolder(folders, "XDG_BIN_HOME", "");
+        Os.addFolder(folders, "NVM_BIN", "");
+        Os.addFolder(folders, "PNPM_HOME", "");
+        Os.addFolder(folders, "VOLTA_HOME", "bin");
+        Os.addFolder(folders, "BUN_INSTALL", "bin");
+        Os.addFolder(folders, "npm_config_prefix", Os.WINDOWS ? "" : "bin");
+        for (String path : List.of(".local/bin", ".npm-global/bin", ".local/share/pnpm", ".volta/bin", ".bun/bin")) {
+            folders.add(Os.USER_HOME.resolve(path));
+        }
+        if (Os.WINDOWS) {
+            Os.addFolder(folders, "APPDATA", "npm");
+            if (provider == Provider.CODEX) Os.addFolder(folders, "LOCALAPPDATA", "Programs/OpenAI/Codex/bin");
+            Os.addFolder(folders, "NVM_SYMLINK", "");
+            Os.addFolder(folders, "LOCALAPPDATA", "Microsoft/WinGet/Links");
+            Os.addFolder(folders, "ProgramFiles", "WinGet/Links");
+            Os.addFolder(folders, "ChocolateyInstall", "bin");
+            Os.addFolder(folders, "SCOOP", "shims");
+            folders.add(Os.USER_HOME.resolve("scoop/shims"));
+        } else {
+            folders.add(Path.of("/usr/local/bin"));
+            Path nvm = Os.environmentPath("NVM_DIR");
+            if (nvm == null) nvm = Os.USER_HOME.resolve(".nvm");
+            Path nodeVersions = nvm.resolve("versions/node");
+            if (Files.isDirectory(nodeVersions)) {
+                try (var versions = Files.list(nodeVersions)) {
+                    versions.sorted(Comparator.comparingLong(AiCli::nodeVersion).reversed()).limit(16)
+                        .map(version -> version.resolve("bin")).forEach(folders::add);
+                } catch (IOException ignored) {
+                    // A version manager directory can be removed while scanning it.
+                }
+            }
+        }
+        return Os.findPrograms(provider.program, folders);
+    }
+
+    private static long nodeVersion(Path folder) {
+        String name = folder.getFileName().toString();
+        if (!name.matches("v[0-9]{1,4}\\.[0-9]{1,4}\\.[0-9]{1,4}")) return -1;
+        String[] parts = name.substring(1).split("\\.");
+        return Long.parseLong(parts[0]) * 100_000_000 + Long.parseLong(parts[1]) * 10_000 + Long.parseLong(parts[2]);
+    }
+
+    private static String overrideVariable(Provider provider) {
+        return provider == Provider.CODEX ? "MINECRAFT_AI_CODEX" : "MINECRAFT_AI_CLI";
     }
 
     static Path require(Provider provider) {
-        Path program = find(provider);
-        if (program == null) {
-            throw new Problem("The AI program \"" + provider.program + "\" is not installed or on PATH.");
+        List<Path> found = candidates(provider);
+        if (found.isEmpty()) {
+            String variable = overrideVariable(provider);
+            if (Os.env(variable) != null) throw new Problem(variable + " does not point to an executable file.");
+            throw new Problem("The AI program \"" + provider.program + "\" is not installed or on PATH. Set "
+                + variable + " if it is installed in a custom location.");
         }
-        if (!signedIn(provider, program)) {
-            String login = provider == Provider.CODEX ? " login" : " auth login";
-            throw new Problem("The AI program is not signed in with a supported subscription. Run:\n  "
-                + provider.program + login + "\nthen run this again.");
+        for (Path program : found) {
+            if (signedIn(provider, program)) return program;
         }
-        return program.toAbsolutePath();
+        String login = provider == Provider.CODEX ? " login" : " auth login";
+        throw new Problem("The AI program is not signed in with a supported subscription. Run:\n  "
+            + provider.program + login + "\nthen run this again.");
     }
 
     private static boolean signedIn(Provider provider, Path program) {
@@ -64,7 +111,7 @@ final class AiCli {
             try {
                 List<String> command = provider == Provider.CODEX ? codex(program) : new ArrayList<>(List.of(program.toString()));
                 command.addAll(provider == Provider.CODEX ? List.of("login", "status") : List.of("auth", "status", "--json"));
-                ProcessBuilder builder = clean(new ProcessBuilder(command))
+                ProcessBuilder builder = cliProcess(new ProcessBuilder(command), program)
                     .redirectInput(Os.nullDevice()).redirectOutput(out.toFile());
                 if (provider == Provider.CODEX) builder.redirectErrorStream(true);
                 else builder.redirectError(ProcessBuilder.Redirect.DISCARD);
@@ -112,6 +159,18 @@ final class AiCli {
         return builder;
     }
 
+    private static ProcessBuilder cliProcess(ProcessBuilder builder, Path program) {
+        clean(builder);
+        Path folder = program.getParent();
+        // npm wrapper scripts can use Node from the same version-manager directory.
+        if (Os.isExecutable(folder.resolve(Os.WINDOWS ? "node.exe" : "node"))) {
+            Map<String, String> environment = builder.environment();
+            String path = environment.get("PATH");
+            environment.put("PATH", path == null ? folder.toString() : folder + java.io.File.pathSeparator + path);
+        }
+        return builder;
+    }
+
     /** No tools, no settings, no connectors: it can only answer with text. */
     static ProcessBuilder conversation(Provider provider, Path program, Path instructions, Path folder) {
         if (provider == Provider.CODEX) {
@@ -125,12 +184,12 @@ final class AiCli {
                 command.addAll(List.of("--disable", feature));
             }
             command.add("-");
-            return clean(new ProcessBuilder(command)).directory(folder.toFile()).redirectError(ProcessBuilder.Redirect.DISCARD);
+            return cliProcess(new ProcessBuilder(command), program).directory(folder.toFile()).redirectError(ProcessBuilder.Redirect.DISCARD);
         }
         ProcessBuilder builder = new ProcessBuilder(program.toString(), "-p", "--input-format", "stream-json", "--output-format",
             "stream-json", "--verbose", "--model", provider.model, "--effort", provider.effort, "--system-prompt-file", instructions.toString(),
             "--tools", "", "--strict-mcp-config", "--setting-sources", "", "--no-session-persistence");
-        clean(builder);
+        cliProcess(builder, program);
         for (String extra : List.of("ATTACHMENTS", "CLAUDE_MDS", "CURRENT_DATE", "ENVIRONMENT_INFO", "AUTO_MEMORY")) {
             builder.environment().put("CLAUDE_CODE_DISABLE_" + extra, "1"); // the game is all it needs to know about
         }

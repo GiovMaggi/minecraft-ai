@@ -25,7 +25,7 @@ final class Accounts {
 
     /** Uses the remembered accounts; asks for whichever is missing, gone from Prism or used twice. */
     Choice choose(boolean askAgain) {
-        if (accounts.size() < 2) {
+        if (accounts.stream().map(account -> account.name().toLowerCase(java.util.Locale.ROOT)).distinct().count() < 2) {
             throw new Problem("Prism Launcher needs two accounts: yours and one for the bot. It has "
                 + (accounts.isEmpty() ? "none" : "only " + accounts.getFirst().name()) + ".\n"
                 + "In Prism: Accounts > Manage Accounts > Add Offline, pick any name, then run this again.");
@@ -45,7 +45,7 @@ final class Accounts {
             System.out.println("The bot's saved account \"" + bot + "\" is no longer an offline account in Prism Launcher.");
             bot = "";
         }
-        if (!bot.isEmpty() && bot.equals(player)) bot = "";
+        if (!bot.isEmpty() && bot.equalsIgnoreCase(player)) bot = "";
         if (!player.isEmpty() && !bot.isEmpty()) return new Choice(player, bot);
 
         System.out.println("Accounts in Prism Launcher: " + accounts.stream().map(Prism.Account::name).collect(Collectors.joining(", ")));
@@ -76,7 +76,7 @@ final class Accounts {
                 problem = "Choose an offline Prism Launcher account for the bot.";
             }
             if (problem == null && !offlineRequired && taken.isEmpty()
-                    && accounts.stream().noneMatch(account -> account.offline() && !account.name().equals(name))) {
+                    && accounts.stream().noneMatch(account -> account.offline() && !account.name().equalsIgnoreCase(name))) {
                 problem = "Choose a player account that leaves a separate offline account for the bot.";
             }
             if (problem == null) return name;
@@ -93,7 +93,7 @@ final class Accounts {
             }
             return "There is no account called \"" + name + "\" in Prism Launcher.";
         }
-        if (name.equals(taken)) return "\"" + name + "\" is already " + takenBy + ". You and the bot need different accounts.";
+        if (name.equalsIgnoreCase(taken)) return "\"" + name + "\" is already " + takenBy + ". You and the bot need different accounts.";
         return null;
     }
 }

@@ -17,6 +17,7 @@ import java.security.MessageDigest;
 import java.util.ArrayList;
 import java.util.HexFormat;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.TimeUnit;
@@ -34,8 +35,12 @@ final class Os {
         return value == null || value.isBlank() ? null : value;
     }
 
-    /** Finds a program on PATH or in one of the extra folders. */
+    /** Finds the first program on PATH or in one of the extra folders. */
     static Path findProgram(String name, List<Path> extraFolders) {
+        return findPrograms(name, extraFolders).stream().findFirst().orElse(null);
+    }
+
+    static List<Path> findPrograms(String name, List<Path> extraFolders) {
         List<Path> folders = new ArrayList<>();
         String path = env("PATH");
         if (path == null) path = env("Path");
@@ -51,13 +56,33 @@ final class Os {
         }
         folders.addAll(extraFolders);
         List<String> names = WINDOWS ? List.of(name + ".exe", name + ".cmd", name + ".bat") : List.of(name);
+        var found = new LinkedHashSet<Path>();
         for (Path folder : folders) {
             for (String candidate : names) {
-                Path file = folder.resolve(candidate);
-                if (Files.isRegularFile(file) && (WINDOWS || Files.isExecutable(file))) return file;
+                Path file = folder.resolve(candidate).toAbsolutePath().normalize();
+                if (isExecutable(file)) found.add(file);
             }
         }
-        return null;
+        return List.copyOf(found);
+    }
+
+    static boolean isExecutable(Path file) {
+        return Files.isRegularFile(file) && (WINDOWS || Files.isExecutable(file));
+    }
+
+    static Path environmentPath(String name) {
+        String value = env(name);
+        if (value == null) return null;
+        try {
+            return Path.of(value);
+        } catch (java.nio.file.InvalidPathException e) {
+            return null;
+        }
+    }
+
+    static void addFolder(List<Path> folders, String variable, String relative) {
+        Path base = environmentPath(variable);
+        if (base != null) folders.add(base.resolve(relative));
     }
 
     /** Runs a short command and returns its output, or null when it fails or hangs. */

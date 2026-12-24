@@ -26,6 +26,18 @@ grep -q '^minecraft-ai [0-9]' /tmp/piped.txt
 cat minecraftai.sh | as MINECRAFT_AI_ASSETS="file://$release" timeout 60 sh >/tmp/noprism.txt 2>&1 </dev/stdin && exit 1
 grep -q "Prism Launcher was not found" /tmp/noprism.txt
 
+echo "== named commands on PATH"
+as SHELL=/bin/bash MINECRAFT_AI_ASSETS="file://$release" sh minecraftai.sh install
+as bash -ic 'minecraftai version' 2>/dev/null | grep -q '^minecraft-ai '
+as SHELL=/bin/bash MINECRAFT_AI_ASSETS="file://$release" sh minecraftai.sh install
+[ "$(grep -c '^# Minecraft AI command path$' /home/tester/.bashrc)" -eq 1 ]
+as PATH="/home/tester/.local/bin:$PATH" minecraftkill | grep -q 'Nothing is running'
+for name in minecraftswitchcodex minecraftswitchclaude; do
+  if as PATH="/home/tester/.local/bin:$PATH" "$name" >/tmp/provider.txt; then exit 1; fi
+  grep -q 'is not installed or on PATH' /tmp/provider.txt
+done
+
+
 echo "== the whole run"
 java=$(echo /home/tester/.local/share/minecraft-ai/java-*/bin/java)
 as LC_ALL=C.UTF-8 "$java" -cp "$classes" mcai.EndToEnd /home/tester/.local/share/minecraft-ai/app-* "$release" "$classes"

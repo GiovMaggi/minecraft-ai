@@ -9,12 +9,12 @@ import java.util.Map;
 /** Everything the background program needs to know, worked out and checked before it starts. */
 record Plan(Path source, Path java, Path instances, Path prismData, List<String> prismCommand, boolean sandboxed,
             String bot, String friend, String playerInstance, int serverPort, int apiPort, String apiKey,
-            Path cli) {
+            Path cli, AiCli.Provider provider) {
 
     void save(Path file) {
         Os.write(file, Json.pretty(Json.of("source", source.toString(), "java", java.toString(), "instances", instances.toString(),
             "prismData", prismData.toString(), "prismCommand", prismCommand, "sandboxed", sandboxed, "bot", bot, "friend", friend,
-            "playerInstance", playerInstance, "serverPort", serverPort, "apiPort", apiPort, "apiKey", apiKey, "cli", cli.toString())));
+            "playerInstance", playerInstance, "serverPort", serverPort, "apiPort", apiPort, "apiKey", apiKey, "cli", cli.toString(), "provider", provider.program)));
         Os.ownerOnly(file);
     }
 
@@ -23,7 +23,7 @@ record Plan(Path source, Path java, Path instances, Path prismData, List<String>
         return new Plan(path(m, "source"), path(m, "java"), path(m, "instances"), path(m, "prismData"),
             Json.list(m.get("prismCommand")).stream().map(String::valueOf).toList(), Boolean.TRUE.equals(m.get("sandboxed")),
             text(m, "bot"), text(m, "friend"), text(m, "playerInstance"), (int) Json.number(m.get("serverPort"), 0),
-            (int) Json.number(m.get("apiPort"), 0), text(m, "apiKey"), path(m, "cli"));
+            (int) Json.number(m.get("apiPort"), 0), text(m, "apiKey"), path(m, "cli"), AiCli.Provider.saved(Json.string(m.get("provider"), "claude")));
     }
 
     private static String text(Map<String, Object> m, String key) {

@@ -14,6 +14,14 @@ public final class FakeAi {
 
     public static void main(String[] arguments) throws Exception {
         List<String> given = List.of(arguments);
+        if (given.contains("login")) {
+            System.err.println("1".equals(System.getenv("FAKE_API_LOGIN")) ? "Logged in using an API key" : "Logged in using ChatGPT");
+            return;
+        }
+        if (given.contains("exec")) {
+            terra(given);
+            return;
+        }
         if (given.contains("status")) {
             System.out.println(Json.write(Json.of("loggedIn", !"1".equals(System.getenv("FAKE_SIGNED_OUT")),
                 "authMethod", "claude.ai", "apiProvider", "firstParty", "subscriptionType", "pro")));
@@ -33,4 +41,18 @@ public final class FakeAi {
             System.out.flush();
         }
     }
+
+    private static void terra(List<String> given) throws Exception {
+        String option = given.stream().filter(arg -> arg.startsWith("model_instructions_file=")).findFirst().orElseThrow();
+        String path = option.substring("model_instructions_file=".length());
+        String instructions = Files.readString(Path.of(path));
+        String prompt = new String(System.in.readAllBytes(), StandardCharsets.UTF_8);
+        Map<String, Object> seen = Json.of("arguments", given, "instructions", instructions, "prompt", prompt,
+            "key", System.getenv("OPENAI_API_KEY"));
+        Os.write(Path.of(System.getenv("FAKE_OUT")).resolve("terra.json"), Json.write(seen));
+        System.out.println(Json.write(Json.of("type", "item.completed",
+            "item", Json.of("type", "agent_message", "text", "Terra: !wait()"))));
+        System.out.println(Json.write(Json.of("type", "turn.completed", "usage", Json.of("input_tokens", 4, "output_tokens", 3))));
+    }
+
 }

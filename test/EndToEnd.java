@@ -42,6 +42,8 @@ public final class EndToEnd {
             "MINECRAFT_AI_PRISM_DATA", prism.toString(), "MINECRAFT_AI_CLI", wrapper("ai", "FakeAi"), "FAKE_JAVA", java,
             "FAKE_CLASSES", classes.toString(), "FAKE_OUT", results.toString(), "ANTHROPIC_API_KEY", "must-not-be-used",
             "MINECRAFT_AI_ALLOW_ROOT", "1"));
+        environment.put("MINECRAFT_AI_CODEX", wrapper("terra", "FakeAi"));
+        environment.put("OPENAI_API_KEY", "must-not-be-used");
         boolean passed = false;
         try {
             all();
@@ -148,7 +150,30 @@ public final class EndToEnd {
         String again = run();
         expect(again.contains("Ready.") && again.contains("Bot:  BotFriend"), "starts again without any download, with the same bot");
         expect(Files.exists(botWorld.resolve("this-world")), "the world is still there");
+        environment.put("FAKE_API_LOGIN", "1");
+        expect(run("switch-codex").contains("not signed in"), "rejects API-key sign-in");
+        expect(run("status").contains("Haiku 5.5") && run("status").contains("Playing"), "failed switch leaves the current game running");
+        environment.remove("FAKE_API_LOGIN");
+
+        Files.deleteIfExists(results.resolve("answers.txt"));
+        String terra = run("switch-codex");
+        expect(terra.contains("Reopening the same world") && terra.contains("Ready."), "switches provider while running");
+        expect(run("status").contains("GPT-6.1 Terra") && Files.exists(botWorld.resolve("this-world")), "Terra runs in the same world");
+        waitFor(() -> Files.exists(results.resolve("answers.txt")) && read(results.resolve("answers.txt")).contains("Terra: !wait()|end_turn|3"),
+            "the bot gets a Terra move and usage");
+        Map<String, Object> request = Json.parseObject(read(results.resolve("terra.json")));
+        List<Object> flags = Json.list(request.get("arguments"));
+        expect(flags.get(flags.indexOf("--model") + 1).equals("gpt-6.1-terra"), "selects the exact Terra model");
+        expect(flags.containsAll(List.of("computer_use", "shell_tool", "view_image", "web_search=disabled", "--ignore-user-config"))
+            && request.get("key") == null, "Terra disables desktop, image and shell tools and ignores API keys");
+        expect(Json.string(request.get("instructions"), "").contains("TEST ROLE")
+            && Json.string(request.get("prompt"), "").contains("STEP OUT")
+            && Json.string(request.get("prompt"), "").contains("Terra: !wait()"), "keeps the game role and prior turn");
+        expect(run("switch-codex").contains("Selected GPT-6.1 Terra") && run("status").contains("Playing"), "repeating a switch keeps playing");
+        expect(run("switch-claude").contains("Ready.") && run("status").contains("Haiku 5.5"), "switches back to Haiku");
         expect(run("stop").contains("Closed."), "stop again");
+        expect(run("switch-codex").contains("Selected GPT-6.1 Terra") && run("status").contains("Not running"), "switching while stopped only saves a preference");
+        expect(run("switch-claude").contains("Selected Haiku 5.5") && Files.exists(botWorld.resolve("this-world")), "restores Haiku while stopped");
         same("do not touch", read(world.resolve("level.dat")), "the player's own worlds are untouched");
     }
 

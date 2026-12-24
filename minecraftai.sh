@@ -6,7 +6,7 @@
 # Everything it needs comes from this project, apart from Minecraft itself (from Mojang).
 set -eu
 
-VERSION=1.0.0
+VERSION=1.1.0
 REPO=https://github.com/GiovMaggi/minecraft-ai
 JAVA_FILE=OpenJDK25U-jre_x64_linux_hotspot_25.0.5.1_2.tar.gz
 JAVA_SHA256=2edef9e4f81ec5ee426d023336d4cfbd7b4644e99884e7a73a6a867b70b17acf
@@ -30,6 +30,59 @@ download() { # url file
   mv -f "$2.part" "$2"
 }
 
+install_commands() {
+  bin=$HOME/.local/bin
+  mkdir -p "$bin"
+  for name in minecraftai minecraftkill minecraftswitchcodex minecraftswitchclaude; do
+    case "$name" in
+      minecraftai) action='' ;;
+      minecraftkill) action=stop ;;
+      minecraftswitchcodex) action=switch-codex ;;
+      minecraftswitchclaude) action=switch-claude ;;
+    esac
+    wrapper=$(mktemp "$bin/.minecraft-ai.XXXXXXXX")
+    {
+      say '#!/bin/sh'
+      # shellcheck disable=SC2016 # Expanded when the installed command runs.
+      say 'data=${MINECRAFT_AI_HOME:-${XDG_DATA_HOME:-$HOME/.local/share}/minecraft-ai}'
+      # shellcheck disable=SC2016 # Expanded when the installed command runs.
+      printf 'exec "$data/app-%s/minecraftai.sh" %s "$@"\n' "$VERSION" "$action"
+    } > "$wrapper"
+    chmod 755 "$wrapper"
+    mv -fT "$wrapper" "$bin/$name"
+  done
+  say "Installed the Minecraft AI commands in $bin"
+  case ":$PATH:" in
+    *":$bin:"*) return ;;
+  esac
+
+  shell=${SHELL:-sh}
+  case "${shell##*/}" in
+    bash) shell_config=$HOME/.bashrc ;;
+    zsh) shell_config=${ZDOTDIR:-$HOME}/.zshrc ;;
+    fish)
+      # shellcheck disable=SC2016 # Fish expands its own arguments.
+      fish -c 'fish_add_path --universal "$argv[1]"' "$bin"
+      say "Open a new terminal to use the commands by name."
+      return
+      ;;
+    *) shell_config=$HOME/.profile ;;
+  esac
+  mkdir -p "$(dirname "$shell_config")"
+  if ! grep -Fqx '# Minecraft AI command path' "$shell_config" 2>/dev/null; then
+    cat >> "$shell_config" <<'EOF'
+
+# Minecraft AI command path
+case ":$PATH:" in
+  *":$HOME/.local/bin:"*) ;;
+  *) export PATH="$HOME/.local/bin:$PATH" ;;
+esac
+EOF
+  fi
+  say "Open a new terminal to use the commands by name."
+}
+
+
 main() {
   [ "$(uname -s)" = Linux ] || die "This script is for Linux. On Windows use minecraftai.ps1."
   case "$(uname -m)" in x86_64 | amd64) ;; *) die "This needs a 64-bit Intel or AMD computer." ;; esac
@@ -52,7 +105,7 @@ main() {
   if [ -f "$0" ]; then
     case "$0" in *minecraftai*) here=$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd) ;; esac
   fi
-  if [ -n "$here" ] && [ -f "$here/minecraft-ai.jar" ] && [ -f "$here/vendor/SHA256SUMS" ]; then
+  if [ "${1:-}" != install ] && [ -n "$here" ] && [ -f "$here/minecraft-ai.jar" ] && [ -f "$here/vendor/SHA256SUMS" ]; then
     source=$here
   else
     source=$home/app-$VERSION
@@ -85,6 +138,11 @@ main() {
     rm -rf "$folder"
     mv "$folder.new" "$folder"
     rm -f "$file"
+  fi
+
+  if [ "${1:-}" = install ]; then
+    install_commands
+    return
   fi
 
   set -- -Xmx256m -Dfile.encoding=UTF-8 "-Dmcai.home=$home" "-Dmcai.source=$source" -jar "$source/minecraft-ai.jar" "$@"

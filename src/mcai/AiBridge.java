@@ -60,6 +60,7 @@ final class AiBridge {
     }
 
     private final Starter starter;
+    private final boolean singleTurn;
     private final UnaryOperator<String> instructions;
     private final Consumer<String> onPause;
     private final Path folder;
@@ -68,8 +69,9 @@ final class AiBridge {
     private volatile long pausedUntil;
     private volatile String pauseReason = "";
 
-    AiBridge(Path folder, Starter starter, UnaryOperator<String> instructions, Consumer<String> onPause) {
+    AiBridge(Path folder, boolean singleTurn, Starter starter, UnaryOperator<String> instructions, Consumer<String> onPause) {
         this.folder = folder;
+        this.singleTurn = singleTurn;
         this.starter = starter;
         this.instructions = instructions;
         this.onPause = onPause;
@@ -220,8 +222,8 @@ final class AiBridge {
             busy = true;
             try {
                 Prompt prompt = Prompt.of(text);
-                if (process == null) role = prompt;
-                Answer answer = exchange(prompt.message);
+                if (singleTurn ? !prompt.role.isBlank() : process == null) role = prompt;
+                Answer answer = exchange(singleTurn ? story + prompt.message : prompt.message);
                 if (role.expectsMove() && !MOVE.matcher(answer.text).find()) {
                     // It stepped out of its role. A fresh conversation with the same story does not.
                     Log.info("AI (" + id + ") answered without a move; starting it afresh");
@@ -245,8 +247,22 @@ final class AiBridge {
                 Os.write(file, instructions.apply(role.role));
                 file.toFile().deleteOnExit();
                 process = starter.start(file);
+                if (ended) {
+                    quit();
+                    throw new IOException("conversation ended");
+                }
                 reader = process.inputReader(StandardCharsets.UTF_8);
                 writer = process.outputWriter(StandardCharsets.UTF_8);
+            }
+            if (singleTurn) {
+                try {
+                    writer.write(text);
+                    writer.close();
+                    return readSingleTurn();
+                } finally {
+                    quit();
+                    process = null;
+                }
             }
             writer.write(Json.write(Json.of("type", "user", "message", Json.of("role", "user", "content", text))));
             writer.write('\n');
@@ -292,6 +308,38 @@ final class AiBridge {
             throw new IOException("the AI program ended unexpectedly");
         }
 
+        private Answer readSingleTurn() throws IOException {
+            String answer = "";
+            String failure = "";
+            for (String line; (line = reader.readLine()) != null; ) {
+                Map<String, Object> event;
+                try {
+                    event = Json.parseObject(line);
+                } catch (IllegalArgumentException e) {
+                    continue;
+                }
+                switch (Json.string(event.get("type"), "")) {
+                    case "item.completed" -> {
+                        Map<String, Object> item = Json.object(event.get("item"));
+                        if ("agent_message".equals(item.get("type"))) answer = Json.string(item.get("text"), "");
+                    }
+                    case "error" -> failure = Json.string(event.get("message"), failure);
+                    case "turn.failed" -> {
+                        failure = Json.string(Json.object(event.get("error")).get("message"), failure);
+                        if (isLimit(failure)) limitReached(failure, 0);
+                        throw new IOException(failure.isBlank() ? "the AI turn failed" : failure);
+                    }
+                    case "turn.completed" -> {
+                        Map<String, Object> usage = Json.object(event.get("usage"));
+                        return new Answer(answer, Json.number(usage.get("input_tokens"), 0), Json.number(usage.get("output_tokens"), 0));
+                    }
+                    default -> { }
+                }
+            }
+            if (isLimit(failure)) limitReached(failure, 0);
+            throw new IOException(failure.isBlank() ? "the AI program ended unexpectedly" : failure);
+        }
+
         void end() {
             ended = true;
             quit();
@@ -309,7 +357,7 @@ final class AiBridge {
 
     static boolean isLimit(String message) {
         String text = message.toLowerCase(java.util.Locale.ROOT);
-        return text.contains("limit") && (text.contains("hit your") || text.contains("reached") || text.contains("usage") || text.contains("rate"));
+        return text.contains("too many requests") || text.contains("quota exceeded") || text.contains("limit") && (text.contains("hit your") || text.contains("reached") || text.contains("usage") || text.contains("rate") || text.contains("retry"));
     }
 
 }

@@ -8,7 +8,7 @@
     $ErrorActionPreference = 'Stop'
     $ProgressPreference = 'SilentlyContinue'
 
-    $Version = '1.0.0'
+    $Version = '1.1.0'
     $Repo = 'https://github.com/GiovMaggi/minecraft-ai'
     $JavaFile = 'OpenJDK25U-jre_x64_windows_hotspot_25.0.5.1_2.zip'
     $JavaSha256 = '3260a1b9899f30ac80d737daafc053042c525249f52d066101fbf81d78d73f25'
@@ -42,6 +42,33 @@
         Remove-Item -LiteralPath $Zip -Force
     }
 
+    function Install-Commands([string] $Data, [string] $Runtime, [string] $App) {
+        $bin = Join-Path $Data 'bin'
+        New-Item -ItemType Directory -Force -Path $bin | Out-Null
+        $names = @{
+            minecraftai = ''
+            minecraftkill = 'stop'
+            minecraftswitchcodex = 'switch-codex'
+            minecraftswitchclaude = 'switch-claude'
+        }
+        foreach ($name in $names.Keys) {
+            $wrapper = @"
+@echo off
+setlocal DisableDelayedExpansion
+"%~dp0..\$Runtime\bin\java.exe" -Xmx256m -Dfile.encoding=UTF-8 "-Dmcai.home=%~dp0.." "-Dmcai.source=%~dp0..\$App" -jar "%~dp0..\$App\minecraft-ai.jar" $($names[$name]) %*
+exit /b %errorlevel%
+"@
+            Set-Content -LiteralPath (Join-Path $bin "$name.cmd") -Value $wrapper -Encoding ASCII
+        }
+        $userPath = [Environment]::GetEnvironmentVariable('Path', 'User')
+        if (($userPath -split ';') -notcontains $bin) {
+            $separator = if ($userPath -and -not $userPath.EndsWith(';')) { ';' } else { '' }
+            [Environment]::SetEnvironmentVariable('Path', "$userPath$separator$bin", 'User')
+        }
+        if (($env:Path -split ';') -notcontains $bin) { $env:Path = "$bin;$env:Path" }
+        Write-Host "Installed the Minecraft AI commands in $bin"
+    }
+
     try {
         if (-not [Environment]::Is64BitOperatingSystem) { throw 'This needs 64-bit Windows.' }
         $data = if ($env:MINECRAFT_AI_HOME) { $env:MINECRAFT_AI_HOME } else { Join-Path $env:LOCALAPPDATA 'minecraft-ai' }
@@ -49,8 +76,9 @@
         $cache = Join-Path $data 'cache'
         New-Item -ItemType Directory -Force -Path $cache | Out-Null
 
+        $install = $Commands -and $Commands[0] -eq 'install'
         # Next to this script when you downloaded the whole project; otherwise fetched once.
-        if ($Here -and (Test-Path -LiteralPath (Join-Path $Here 'minecraft-ai.jar')) -and (Test-Path -LiteralPath (Join-Path $Here 'vendor\SHA256SUMS'))) {
+        if (-not $install -and $Here -and (Test-Path -LiteralPath (Join-Path $Here 'minecraft-ai.jar')) -and (Test-Path -LiteralPath (Join-Path $Here 'vendor\SHA256SUMS'))) {
             $source = $Here
         } else {
             $source = Join-Path $data "app-$Version"
@@ -73,6 +101,12 @@
                 throw 'The Java download is damaged. Try again.'
             }
             Expand-Into $zip $javaHome
+        }
+
+        if ($install) {
+            Install-Commands $data (Split-Path -Leaf $javaHome) (Split-Path -Leaf $source)
+            $global:LASTEXITCODE = 0
+            return
         }
 
         $ErrorActionPreference = 'Continue'

@@ -17,13 +17,15 @@ import java.util.Map;
 
 /** The commands you can type. */
 public final class Main {
-    static final String VERSION = "1.0.0";
+    static final String VERSION = "1.1.0";
     private static final String USAGE = """
         Usage: minecraftai [command]
 
           (nothing)   open the world: the bot joins, then your own Minecraft
           stop        save the world and close everything this opened
           status      show what is running
+          switch-codex  use GPT-6.1 Terra
+          switch-claude use Haiku 5.5 at high effort
           watch       put you in spectator mode, looking through the bot's eyes
           newnew      DELETE the world for good and start a new one (or type newnew in the game chat)
           accounts    choose your account and the bot's account again
@@ -44,6 +46,8 @@ public final class Main {
                 case "report" -> System.out.println("Error report: " + Report.write(home, "asked for by hand"));
                 case "stop", "kill" -> stop(home);
                 case "status" -> status(home);
+                case "switch-codex" -> switchProvider(home, source, AiCli.Provider.CODEX);
+                case "switch-claude" -> switchProvider(home, source, AiCli.Provider.CLAUDE);
                 case "watch" -> watch(home);
                 case "newnew" -> newWorld(home);
                 case "logs" -> logs(home);
@@ -87,6 +91,29 @@ public final class Main {
         System.out.println("You:  " + chosen.player() + "\nBot:  " + chosen.bot());
     }
 
+    private static AiCli.Provider provider(Settings settings) {
+        return AiCli.Provider.saved(settings.get("aiProvider", "claude"));
+    }
+
+    private static void switchProvider(Path home, Path source, AiCli.Provider target) throws IOException {
+        AiCli.require(target);
+        Settings settings = new Settings(home);
+        Map<String, Object> running = ask(home, "status");
+        if (running != null && !target.label.equals(running.get("model"))) {
+            if (Boolean.TRUE.equals(running.get("busy"))) {
+                throw new Problem("Wait for the current world operation to finish before switching.");
+            }
+            stop(home);
+            if (ask(home, "status") != null) throw new Problem("The current game is still closing. Try again.");
+            settings.set("aiProvider", target.program);
+            System.out.println("Selected " + target.label + ". Reopening the same world.");
+            start(home, source);
+        } else {
+            settings.set("aiProvider", target.program);
+            System.out.println("Selected " + target.label + ".");
+        }
+    }
+
     private static void start(Path home, Path source) throws IOException {
         if (ask(home, "status") != null) {
             System.out.println("Already running.");
@@ -99,7 +126,8 @@ public final class Main {
         Prism prism = Prism.find();
         Settings settings = new Settings(home);
         Accounts.Choice chosen = accountChooser(prism, settings).choose(false);
-        Path cli = AiCli.require();
+        AiCli.Provider provider = provider(settings);
+        Path cli = AiCli.require(provider);
         Path java = Path.of(System.getProperty("java.home"), "bin", Os.WINDOWS ? "java.exe" : "java");
 
         Path instances = prism.instancesFolder();
@@ -124,7 +152,7 @@ public final class Main {
         System.out.println("By playing you accept the Minecraft EULA: https://aka.ms/MinecraftEULA\n");
 
         new Plan(source, java, instances, prism.data, prism.command, prism.flatpak, chosen.bot(), chosen.player(), playerInstance,
-            serverPort, apiPort, apiKey, cli)
+            serverPort, apiPort, apiKey, cli, provider)
             .save(home.resolve("run").resolve("plan.json"));
         startDaemon(home, source, windowed);
         follow(home);
@@ -206,9 +234,11 @@ public final class Main {
         Map<String, Object> status = ask(home, "status");
         if (status == null) {
             System.out.println("Not running.");
+            System.out.println("AI:      " + provider(new Settings(home)).label);
             return;
         }
         System.out.println("State:   " + status.get("phase"));
+        System.out.println("AI:      " + status.getOrDefault("model", "Haiku 5.5 (high effort)"));
         System.out.println("Dashboard: http://127.0.0.1:" + status.get("dashboardPort") + "/");
         System.out.println("World:   " + (Boolean.TRUE.equals(status.get("server")) ? "open" : "closed"));
         System.out.println("Bot:     " + (Boolean.TRUE.equals(status.get("bot")) ? "in the world" : "not in the world"));

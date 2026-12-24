@@ -21,6 +21,26 @@ $out = Invoke-Expression $script 2>&1 | Out-String
 $ErrorActionPreference = 'Stop'
 if ($out -notmatch 'Prism Launcher was not found') { $out; throw 'no explanation without Prism' }
 
+'== named commands on PATH'
+$initialUserPath = [Environment]::GetEnvironmentVariable('Path', 'User')
+$initialPath = $env:Path
+try {
+    & ([scriptblock]::Create($script)) install
+    if ($LASTEXITCODE -ne 0) { throw 'installation failed' }
+    if ((minecraftai version | Out-String) -notmatch 'minecraft-ai \d' -or $LASTEXITCODE -ne 0) { throw 'minecraftai failed' }
+    if ((minecraftkill | Out-String) -notmatch 'Nothing is running' -or $LASTEXITCODE -ne 0) { throw 'minecraftkill failed' }
+    foreach ($name in @('minecraftswitchcodex', 'minecraftswitchclaude')) {
+        $message = & $name | Out-String
+        if ($LASTEXITCODE -ne 1 -or $message -notmatch 'is not installed or on PATH') {
+            throw "$name failed: $message"
+        }
+    }
+} finally {
+    [Environment]::SetEnvironmentVariable('Path', $initialUserPath, 'User')
+    $env:Path = $initialPath
+}
+
+
 '== the whole run'
 $java = (Get-ChildItem "$env:MINECRAFT_AI_HOME\java-*\bin\java.exe").FullName
 $app = (Get-ChildItem "$env:MINECRAFT_AI_HOME" -Directory -Filter 'app-*').FullName

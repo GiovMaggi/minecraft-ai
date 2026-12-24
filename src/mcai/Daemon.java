@@ -54,7 +54,7 @@ final class Daemon {
         this.messages = new Messages(home.resolve("last-messages.json"));
         String playbook = Files.readString(plan.source().resolve("assets/playbook.md"));
         Path work = Files.createDirectories(home.resolve("run").resolve("ai"));
-        this.ai = new AiBridge(work, file -> AiCli.conversation(plan.cli(), file, work).start(),
+        this.ai = new AiBridge(work, plan.provider() == AiCli.Provider.CODEX, file -> AiCli.conversation(plan.provider(), plan.cli(), file, work).start(),
             role -> messages.instructions(playbook, plan.friend(), role),
             reason -> tell("The AI's usage limit is reached, so the bot pauses and carries on by itself later. (" + reason + ")"));
     }
@@ -129,7 +129,7 @@ final class Daemon {
         switch (want) {
             case "status" -> {
                 return Json.of("phase", phase, "problem", problem, "busy", changing.get(), "server", server != null && server.running(),
-                    "dashboardPort", plan.apiPort(), "bot", online(plan.bot()), "friend", online(plan.friend()), "paused", ai.pause(), "details", botStatus());
+                    "dashboardPort", plan.apiPort(), "model", plan.provider().label, "bot", online(plan.bot()), "friend", online(plan.friend()), "paused", ai.pause(), "details", botStatus());
             }
             case "stop" -> {
                 Thread.ofPlatform().name("stop").start(() -> {

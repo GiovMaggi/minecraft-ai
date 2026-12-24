@@ -10,22 +10,38 @@ It plays through the game itself. It does not look at your screen or use your mo
 - **Linux** (Fedora, Debian, Ubuntu, Arch and their relatives) or **Windows 11**, x86-64, with about 8 GB of free memory
 - **[Prism Launcher](https://prismlauncher.org)**, open, with your account and a separate offline account for the bot.
   To add one for the bot: *Accounts > Manage Accounts > Add Offline*.
-- **The Anthropic CLI, signed in with a Pro, Max, or Ultra subscription.** The script uses Haiku 5.5 at high effort.
-  Keep Usage credits disabled under Settings → Usage in your account for subscription-only billing.
+- Install and sign in to the command-line AI you want to use. The default uses Haiku 5.5 at high effort
+  with a Pro, Max, or Ultra subscription. GPT-6.1 Terra uses the OpenAI CLI with a ChatGPT sign-in.
+  Each provider uses its own subscription limits.
 
-## Start
+## Install the terminal commands
 
 **Linux**
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/GiovMaggi/minecraft-ai/main/minecraftai.sh | sh
+curl -fsSL https://raw.githubusercontent.com/GiovMaggi/minecraft-ai/refs/tags/v1.1.0/minecraftai.sh | sh -s -- install
 ```
 
-**Windows** (PowerShell)
+The commands are installed in `~/.local/bin`. Open a new terminal if the installer adds it to your shell's PATH.
+
+**Windows PowerShell**
 
 ```powershell
-irm https://raw.githubusercontent.com/GiovMaggi/minecraft-ai/main/minecraftai.ps1 | iex
+& ([scriptblock]::Create((irm https://raw.githubusercontent.com/GiovMaggi/minecraft-ai/refs/tags/v1.1.0/minecraftai.ps1))) install
 ```
+
+The installer adds the commands to your user PATH. The same names work on both systems.
+
+| Command | What it does |
+|---|---|
+| `minecraftai` | Starts the most recent world |
+| `minecraftkill` | Saves the world and closes the game and bot |
+| `minecraftswitchcodex` | Selects GPT-6.1 Terra |
+| `minecraftswitchclaude` | Selects Haiku 5.5 at high effort |
+
+The selection stays in effect until you switch again. If the game is running, both clients reconnect to
+the saved world. A switch while stopped prepares the next launch. Run `minecraftai status` to see the
+selected model.
 
 The first time, it asks for two account names, exactly as Prism Launcher shows them: yours, and the bot's.
 It remembers them. The first start also downloads the game, which takes a few minutes. After that the bot
@@ -49,7 +65,7 @@ survival. It is told which mode you are in, and in spectator mode it knows you a
 
 ## Commands
 
-Add a word to the start command:
+Pass an argument to `minecraftai`:
 
 | Command | What it does |
 |---|---|
@@ -62,17 +78,7 @@ Add a word to the start command:
 | `logs` | Follow the log |
 | `report` | Write an error report file |
 
-```sh
-# Linux
-curl -fsSL https://raw.githubusercontent.com/GiovMaggi/minecraft-ai/main/minecraftai.sh | sh -s -- stop
-```
-
-```powershell
-# Windows
-& ([scriptblock]::Create((irm https://raw.githubusercontent.com/GiovMaggi/minecraft-ai/main/minecraftai.ps1))) stop
-```
-
-Or download the project and run `./minecraftai.sh` or `.\minecraftai.ps1` from its folder.
+You can also run the launcher from a downloaded package using `./minecraftai.sh` or `.\minecraftai.ps1`.
 
 ## Good to know
 
@@ -85,7 +91,8 @@ Or download the project and run `./minecraftai.sh` or `.\minecraftai.ps1` from i
   `http://127.0.0.1:8091/`). If it asks for a key, use `api.authKey` from the bot instance's
   `minecraft/config/mindcraft.json`.
 - The model can invoke in-game tools. Filesystem, shell, voice, and network tools are disabled.
-- With usage credits disabled, the bot pauses when the provider rejects a turn at the usage limit.
+- For subscription-only billing, keep paid usage credits off in your provider account. The bot pauses when
+  the provider rejects a turn at the usage limit.
 - **It is not perfect.** It can get lost, die, or misunderstand you. Its path-finding also knows where ores are
   without seeing them.
 

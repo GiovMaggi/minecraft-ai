@@ -10,16 +10,18 @@ import java.util.Map;
 /** The signed-in AI command-line program on this computer. Only its own sign-in is used, never an API key. */
 final class AiCli {
     enum Provider {
-        CLAUDE("claude", "claude-haiku-5-5", "Haiku 5.5 (high effort)"),
-        CODEX("codex", "gpt-6.1-terra", "GPT-6.1 Terra (high effort)");
+        CLAUDE("claude", "claude-haiku-5-5", "high", "Haiku 5.5 (high effort)"),
+        CODEX("codex", "gpt-6.1-terra", "medium", "GPT-6.1 Terra (medium effort)");
 
         final String program;
         final String model;
+        final String effort;
         final String label;
 
-        Provider(String program, String model, String label) {
+        Provider(String program, String model, String effort, String label) {
             this.program = program;
             this.model = model;
+            this.effort = effort;
             this.label = label;
         }
 
@@ -28,8 +30,6 @@ final class AiCli {
             throw new Problem("Unknown AI provider in settings: " + value);
         }
     }
-
-    static final String EFFORT = "high";
 
     private AiCli() {}
 
@@ -118,7 +118,7 @@ final class AiCli {
             List<String> command = codex(program);
             command.addAll(List.of("-a", "never", "exec", "--json", "--ephemeral", "--ignore-user-config", "--ignore-rules",
                 "--skip-git-repo-check", "--sandbox", "read-only", "--model", provider.model,
-                "-c", "model_reasoning_effort=" + EFFORT, "-c", "web_search=disabled", "-c", "mcp_servers={}",
+                "-c", "model_reasoning_effort=" + provider.effort, "-c", "web_search=disabled", "-c", "mcp_servers={}",
                 "-c", "model_instructions_file=" + instructions.toAbsolutePath()));
             for (String feature : List.of("shell_tool", "unified_exec", "apps", "plugins", "multi_agent", "hooks",
                     "fast_mode", "view_image", "image_generation", "computer_use", "goals", "request_permissions_tool")) {
@@ -128,7 +128,7 @@ final class AiCli {
             return clean(new ProcessBuilder(command)).directory(folder.toFile()).redirectError(ProcessBuilder.Redirect.DISCARD);
         }
         ProcessBuilder builder = new ProcessBuilder(program.toString(), "-p", "--input-format", "stream-json", "--output-format",
-            "stream-json", "--verbose", "--model", provider.model, "--effort", EFFORT, "--system-prompt-file", instructions.toString(),
+            "stream-json", "--verbose", "--model", provider.model, "--effort", provider.effort, "--system-prompt-file", instructions.toString(),
             "--tools", "", "--strict-mcp-config", "--setting-sources", "", "--no-session-persistence");
         clean(builder);
         for (String extra : List.of("ATTACHMENTS", "CLAUDE_MDS", "CURRENT_DATE", "ENVIRONMENT_INFO", "AUTO_MEMORY")) {

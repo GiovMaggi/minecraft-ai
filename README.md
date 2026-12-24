@@ -11,7 +11,7 @@ It plays through the game itself. It does not look at your screen or use your mo
 - **[Prism Launcher](https://prismlauncher.org)**, open, with your account and a separate offline account for the bot.
   To add one for the bot: *Accounts > Manage Accounts > Add Offline*.
 - Install and sign in to the command-line AI you want to use. The default uses Haiku 5.5 at high effort
-  with a Pro, Max, or Ultra subscription. GPT-6.1 Terra at high effort uses the OpenAI CLI with a ChatGPT sign-in.
+  with a Pro, Max, or Ultra subscription. GPT-6.1 Terra at medium effort uses the OpenAI CLI with a ChatGPT sign-in.
   Each provider uses its own subscription limits.
 
 ## Install the terminal commands
@@ -36,7 +36,7 @@ The installer adds the commands to your user PATH. The same names work on both s
 |---|---|
 | `minecraftai` | Starts the most recent world |
 | `minecraftkill` | Saves the world and closes the game and bot |
-| `minecraftswitchcodex` | Selects GPT-6.1 Terra at high effort |
+| `minecraftswitchcodex` | Selects GPT-6.1 Terra at medium effort |
 | `minecraftswitchclaude` | Selects Haiku 5.5 at high effort |
 
 The selection stays in effect until you switch again. If the game is running, both clients reconnect to

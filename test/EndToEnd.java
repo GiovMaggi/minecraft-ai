@@ -181,8 +181,8 @@ public final class EndToEnd {
             "the bot gets a Terra move and usage");
         Map<String, Object> request = Json.parseObject(read(results.resolve("terra.json")));
         List<Object> flags = Json.list(request.get("arguments"));
-        expect(flags.get(flags.indexOf("--model") + 1).equals("gpt-6.1-terra") && flags.contains("model_reasoning_effort=high"),
-            "selects the exact Terra model and high effort");
+        expect(flags.get(flags.indexOf("--model") + 1).equals("gpt-6.1-terra") && flags.contains("model_reasoning_effort=medium"),
+            "selects the exact Terra model and medium effort");
         expect(flags.containsAll(List.of("computer_use", "shell_tool", "view_image", "web_search=disabled", "--ignore-user-config"))
             && request.get("key") == null, "Terra disables desktop, image and shell tools and ignores API keys");
         expect(Json.string(request.get("instructions"), "").contains("TEST ROLE")

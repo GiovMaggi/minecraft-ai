@@ -32,8 +32,8 @@ for commit in "${commits[@]}"; do
   git worktree add --quiet --detach "$tree" "$commit"
   echo "Verifying $commit"
   ok=0
-  # The hook's Git environment belongs to the checkout that initiated the push.
-  (cd "$tree" && env -u GIT_DIR -u GIT_WORK_TREE -u GIT_INDEX_FILE -u LOCALCI_SKIP localci run --require-windows </dev/null) 2>&1 |
+  # Clear the parent checkout's Git environment and keep the lock out of runner processes.
+  (cd "$tree" && env -u GIT_DIR -u GIT_WORK_TREE -u GIT_INDEX_FILE -u LOCALCI_SKIP localci run --require-windows </dev/null) 9>&- 2>&1 |
     tee "$work/ci.log" || ok=1
   run=$(readlink "$tree/.localci/runs/latest") || fail "CI did not produce a run."
   [[ $run =~ ^[0-9]{8}-[0-9]{6}-[[:alnum:]]+$ ]] || fail "Unexpected CI run ID."
